@@ -1,0 +1,349 @@
+{
+  "tick_rate_hz": 10,
+  "episode_ticks": 900,
+  "map_size": 100.0,
+  "bases": {
+    "blue": [
+      8.0,
+      92.0
+    ],
+    "red": [
+      92.0,
+      8.0
+    ]
+  },
+  "lanes": {
+    "top": [
+      [
+        8,
+        92
+      ],
+      [
+        92,
+        92
+      ],
+      [
+        92,
+        8
+      ]
+    ],
+    "mid": [
+      [
+        8,
+        92
+      ],
+      [
+        92,
+        8
+      ]
+    ],
+    "bot": [
+      [
+        8,
+        92
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        92,
+        8
+      ]
+    ]
+  },
+  "towers_per_lane": 2,
+  "tower_hp": 1800,
+  "tower_atk": 90,
+  "tower_range": 9.0,
+  "tower_gold": 120,
+  "base_hp": 3000,
+  "base_atk": 110,
+  "base_range": 11.0,
+  "minion_hp": 300,
+  "minion_atk": 20,
+  "minion_range": 1.5,
+  "minion_speed": 4.0,
+  "minion_gold": 25,
+  "minion_xp": 30,
+  "siege_minion_hp": 650,
+  "siege_minion_atk": 38,
+  "wave_interval_ticks": 100,
+  "minions_per_wave": 3,
+  "heroes_per_team": 3,
+  "roles": {
+    "tank": {
+      "hp": 1400,
+      "atk": 55,
+      "range": 2.5,
+      "speed": 6.5,
+      "mana": 400,
+      "hp_regen": 6.0
+    },
+    "mage": {
+      "hp": 900,
+      "atk": 70,
+      "range": 7.0,
+      "speed": 6.0,
+      "mana": 600,
+      "hp_regen": 3.5
+    },
+    "marksman": {
+      "hp": 850,
+      "atk": 75,
+      "range": 7.5,
+      "speed": 6.2,
+      "mana": 450,
+      "hp_regen": 3.5
+    },
+    "assassin": {
+      "hp": 950,
+      "atk": 85,
+      "range": 2.2,
+      "speed": 7.5,
+      "mana": 450,
+      "hp_regen": 4.0
+    },
+    "support": {
+      "hp": 1000,
+      "atk": 60,
+      "range": 5.5,
+      "speed": 6.3,
+      "mana": 550,
+      "hp_regen": 5.0
+    }
+  },
+  "level_max": 15,
+  "levelup_hp_pct": 0.1,
+  "levelup_atk_pct": 0.08,
+  "respawn_base_ticks": 100,
+  "respawn_per_level_ticks": 20,
+  "skills": {
+    "tank": {
+      "type": "aoe_slow",
+      "power": 60,
+      "radius": 3.5,
+      "range": 4.0,
+      "mana": 40,
+      "cooldown_ticks": 120
+    },
+    "mage": {
+      "type": "aoe_damage",
+      "power": 160,
+      "radius": 3.0,
+      "range": 6.0,
+      "mana": 60,
+      "cooldown_ticks": 150
+    },
+    "marksman": {
+      "type": "line_shot",
+      "power": 140,
+      "range": 8.0,
+      "width": 1.2,
+      "mana": 50,
+      "cooldown_ticks": 120
+    },
+    "assassin": {
+      "type": "dash_strike",
+      "power": 130,
+      "range": 6.0,
+      "mana": 45,
+      "cooldown_ticks": 120
+    },
+    "support": {
+      "type": "heal",
+      "power": 200,
+      "radius": 5.0,
+      "range": 5.0,
+      "mana": 55,
+      "cooldown_ticks": 150
+    }
+  },
+  "recall_ticks": 50,
+  "shop": [
+    {
+      "name": "Клинок ярости",
+      "cost": 350,
+      "atk": 22,
+      "hp": 0,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.05,
+      "tags": [
+        "ad"
+      ]
+    },
+    {
+      "name": "Клинок семи морей",
+      "cost": 650,
+      "atk": 35,
+      "hp": 50,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.1,
+      "tags": [
+        "ad"
+      ]
+    },
+    {
+      "name": "Пылающая wand",
+      "cost": 400,
+      "atk": 0,
+      "hp": 0,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "ap"
+      ],
+      "ap": 30
+    },
+    {
+      "name": "Скипетр света",
+      "cost": 700,
+      "atk": 0,
+      "hp": 100,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "ap"
+      ],
+      "ap": 55
+    },
+    {
+      "name": "Титановый доспех",
+      "cost": 600,
+      "atk": 0,
+      "hp": 350,
+      "armor": 25,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "def"
+      ]
+    },
+    {
+      "name": "Аegis стража",
+      "cost": 700,
+      "atk": 0,
+      "hp": 250,
+      "armor": 15,
+      "magic_resist": 35,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "def"
+      ]
+    },
+    {
+      "name": "Мистический плащ",
+      "cost": 650,
+      "atk": 0,
+      "hp": 150,
+      "armor": 0,
+      "magic_resist": 50,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "def"
+      ]
+    },
+    {
+      "name": "Сапоги скорости",
+      "cost": 300,
+      "atk": 0,
+      "hp": 0,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0.8,
+      "lifesteal": 0.0,
+      "tags": [
+        "util"
+      ]
+    },
+    {
+      "name": "Пронзающий клинок",
+      "cost": 750,
+      "atk": 30,
+      "hp": 0,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.0,
+      "tags": [
+        "ad",
+        "pen"
+      ],
+      "pen": 20
+    },
+    {
+      "name": "Клинок возмездия",
+      "cost": 900,
+      "atk": 45,
+      "hp": 100,
+      "armor": 0,
+      "magic_resist": 0,
+      "speed": 0,
+      "lifesteal": 0.15,
+      "tags": [
+        "ad"
+      ]
+    }
+  ],
+  "builds": {
+    "tank": [
+      "Сапоги скорости",
+      "Титановый доспех",
+      "Аegis стража",
+      "Мистический плащ",
+      "Клинок семи морей"
+    ],
+    "mage": [
+      "Сапоги скорости",
+      "Пылающая wand",
+      "Скипетр света",
+      "Мистический плащ",
+      "Скипетр света"
+    ],
+    "marksman": [
+      "Сапоги скорости",
+      "Клинок ярости",
+      "Клинок семи морей",
+      "Пронзающий клинок",
+      "Клинок возмездия"
+    ],
+    "assassin": [
+      "Сапоги скорости",
+      "Клинок ярости",
+      "Клинок возмездия",
+      "Пронзающий клинок",
+      "Титановый доспех"
+    ],
+    "support": [
+      "Сапоги скорости",
+      "Аegis стража",
+      "Мистический плащ",
+      "Скипетр света",
+      "Титановый доспех"
+    ]
+  },
+  "reward": {
+    "hero_damage": 0.002,
+    "minion_gold": 0.004,
+    "xp": 0.001,
+    "tower_damage": 0.001,
+    "tower_destroy": 1.0,
+    "kill": 2.0,
+    "death": -1.5,
+    "damage_taken": -0.0003,
+    "win": 10.0,
+    "lose": -10.0,
+    "recall_near_enemy": -0.5
+  }
+}
