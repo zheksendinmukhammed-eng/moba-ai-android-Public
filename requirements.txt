@@ -1,0 +1,6 @@
+numpy>=1.24
+pytest>=7.0
+# Опционально: только для экспорта моделей в TFLite (на ПК или в Termux)
+# tensorflow>=2.13
+# tflite-runtime ; platform_system == "Linux"
+# opencv-python-headless  # для анализатора в Termux
