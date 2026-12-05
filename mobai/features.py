@@ -11,6 +11,7 @@ MAP = RULES["map_size"]
 EPISODE_TICKS = RULES["episode_ticks"]
 
 OBS_DIM = 48
+N_ACTIONS = 16
 
 
 def _slot(target, hero):
