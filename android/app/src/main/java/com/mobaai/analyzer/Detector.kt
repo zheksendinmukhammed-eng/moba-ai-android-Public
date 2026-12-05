@@ -86,7 +86,7 @@ class Detector {
         return (blob.area.coerceAtMost(1f)).coerceIn(0.05f, 1f)
     }
 
-    private fun crop(src: Mat, x0: Float, y0: Float, x1: Float, y1: Float): Mat {
+    private fun crop(src: Mat, x0: Double, y0: Double, x1: Double, y1: Double): Mat {
         val cols = src.cols()
         val rows = src.rows()
         val region = org.opencv.core.Rect(

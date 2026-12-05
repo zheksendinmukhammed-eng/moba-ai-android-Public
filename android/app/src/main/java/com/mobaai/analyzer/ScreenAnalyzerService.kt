@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.WindowManager
@@ -130,7 +131,7 @@ class ScreenAnalyzerService : Service() {
         }
         val hintText = response?.optString("hint", "") ?: ""
         if (hintText.isNotEmpty()) {
-            showHint(hintText, response.optInt("severity", 0))
+            showHint(hintText, response?.optInt("severity", 0) ?: 0)
         }
     }
 
@@ -174,7 +175,7 @@ class ScreenAnalyzerService : Service() {
 
     private fun showHint(text: String, severity: Int) {
         val view = overlay ?: return
-        runOnUiThread {
+        Handler(Looper.getMainLooper()).post {
             view.text = text
             view.setTextColor(
                 when (severity) {
