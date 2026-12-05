@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MOBA AI — Анализатор</string>
+    <string name="disclaimer">Только анализ экрана. Приложение НЕ нажимает кнопки и НЕ управляет игрой — это запрещено правилами Mobile Legends. Все подсказки выводятся на отдельный экран.</string>
+    <string name="grant_capture">1. Разрешить запись экрана</string>
+    <string name="start_analysis">2. Запустить анализ</string>
+    <string name="stop_analysis">Остановить</string>
+    <string name="status_idle">Статус: ожидание</string>
+    <string name="check_termux">Советник работает в Termux (127.0.0.1:8766). Запустите: bash termux/run_advisor.sh</string>
+</resources>
