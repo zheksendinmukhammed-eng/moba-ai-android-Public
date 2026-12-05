@@ -4,9 +4,8 @@ set -e
 echo "[1/4] Обновление пакетов..."
 pkg update -y && pkg upgrade -y
 echo "[2/4] Установка Python и git..."
-pkg install -y python git clang libjpeg-turbo libpng
+pkg install -y python python-pip git clang libjpeg-turbo libpng
 echo "[3/4] Python-зависимости..."
-pip install --upgrade pip
 pip install numpy pytest
 # tflite-runtime ставится, если есть под вашу архитектуру:
 pip install tflite-runtime || echo "tflite-runtime недоступен — ИИ будет работать через NumPy"
