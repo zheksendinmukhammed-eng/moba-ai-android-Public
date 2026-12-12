@@ -22,13 +22,12 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
         var model = settings.currentModel() ?: return null
         repeat(settings.models.size) {
             val response = callOnce(model, messages, tools)
-            val ok = response.optInt("code", -1)
-            if (ok == 200) {
-                val body = JSONObject(response.getString("body"))
+            if (response.code == 200) {
+                val body = JSONObject(response.body)
                 val choice = body.getJSONArray("choices").getJSONObject(0)
                 return Result(choice.getJSONObject("message"), model)
             }
-            if (!isRateLimitError(ok, response.optString("body"))) return null
+            if (!isRateLimitError(response.code, response.body)) return null
             model = settings.advanceModel() ?: return null
         }
         return null
