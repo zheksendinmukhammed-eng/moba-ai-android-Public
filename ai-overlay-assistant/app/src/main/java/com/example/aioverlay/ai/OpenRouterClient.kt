@@ -28,7 +28,7 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
             return null
         }
         var last = "нет ответа от сервера"
-        repeat(settings.models.size) {
+        for (attempt in 0 until settings.models.size) {
             val response = callOnce(model, messages, tools)
             if (response.code == 200) {
                 val body = JSONObject(response.body)
