@@ -81,10 +81,12 @@ class MainActivity : AppCompatActivity() {
                         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                     )
                 }
-                !isAccessibilityOn() && !com.example.aioverlay.screen.ShizukuControl.available() ->
-                    toast("Шаг 2 или 2b: включите доступность ИЛИ подключите Shizuku")
                 else -> {
-                    toast("Запускаю…")
+                    val screenControl = isAccessibilityOn() || com.example.aioverlay.screen.ShizukuControl.available()
+                    toast(
+                        if (screenControl) "Запускаю… управление экраном активно"
+                        else "Запускаю… чат-режим (без управления экраном)"
+                    )
                     startService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
                 }
             }
