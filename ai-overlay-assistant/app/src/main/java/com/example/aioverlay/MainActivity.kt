@@ -1,7 +1,6 @@
 package com.example.aioverlay
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -12,8 +11,10 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var status: TextView
 
@@ -21,59 +22,84 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
+            setPadding(48, 64, 48, 48)
         }
-        status = TextView(this).apply { text = "Настройте разрешения и запустите ассистента" }
+        status = TextView(this).apply { textSize = 16f }
         root.addView(status)
+        root.addView(space())
 
-        fun button(label: String, action: () -> Unit): Button =
-            Button(this).apply { text = label; setOnClickListener { action() } }
-
-        root.addView(button("1. Разрешить поверх других окон") { requestOverlay() })
-        root.addView(button("2. Включить службу доступности") { openAccessibility() })
-        root.addView(button("3. Разрешить запись экрана") { requestScreenCapture() })
-        root.addView(button("4. API-ключ OpenRouter") { startActivity(Intent(this, SettingsActivity::class.java)) })
-        root.addView(button("Запустить ассистента") { startOverlay() })
+        root.addView(button("1. Поверх других окон") {
+            if (Settings.canDrawOverlays(this)) toast("Уже разрешено ✓")
+            else startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            )
+        })
+        root.addView(button("2. Служба доступности") {
+            if (isAccessibilityOn()) toast("Уже включено ✓")
+            else {
+                toast("Найдите «AI Overlay Screen Control» и включите; если переключатель заблокирован — см. подсказку на экране")
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        })
+        root.addView(button("3. Запись экрана и микрофон") {
+            toast("Подтвердите запись экрана в диалоге")
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 11)
+            }
+            startActivityForResult(
+                (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager)
+                    .createScreenCaptureIntent(),
+                42
+            )
+        })
+        root.addView(button("4. API-ключ OpenRouter") {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        })
+        root.addView(space())
+        root.addView(button("ЗАПУСТИТЬ АССИСТЕНТА") {
+            when {
+                !Settings.canDrawOverlays(this) -> {
+                    toast("Сначала шаг 1: разрешение «поверх окон»")
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                    )
+                }
+                !isAccessibilityOn() -> toast("Шаг 2: включите службу доступности")
+                else -> {
+                    toast("Запускаю…")
+                    startService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
+                }
+            }
+        })
+        root.addView(hint())
         setContentView(root)
     }
 
     override fun onResume() {
         super.onResume()
         status.text = buildString {
-            append("Overlay: ${if (Settings.canDrawOverlays(this@MainActivity)) "ok" else "нет"}\n")
-            append("Доступность: ${if (isAccessibilityOn()) "ok" else "нет"}")
-        }
-    }
-
-    private fun requestOverlay() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            append("Поверх окон: ").append(if (Settings.canDrawOverlays(this@MainActivity)) "✓" else "✗").append('\n')
+            append("Доступность: ").append(if (isAccessibilityOn()) "✓" else "✗").append('\n')
+            append("Экран: ").append(if (CaptureResultHolder.isReady) "✓" else "✗").append('\n')
+            append("API-ключ: ").append(
+                if (com.example.aioverlay.settings.SettingsRepository(this@MainActivity).apiKey.isNotBlank()) "✓" else "✗"
             )
         }
     }
 
-    private fun openAccessibility() {
-        if (!isAccessibilityOn()) {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+    private fun hint(): TextView = TextView(this).apply {
+        text = "Если переключатель доступности серый и появляется «Ограниченная настройка»:\n" +
+            "Настройки → Приложения → AI Overlay → меню «⋮» вверху → «Разрешить ограниченные настройки», затем повторите шаг 2."
+        setPadding(0, 32, 0, 0)
+        textSize = 13f
     }
 
-    private fun requestScreenCapture() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 11)
-            startActivityForResult(
-                (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager)
-                    .createScreenCaptureIntent(),
-                42
-            )
-        }
-    }
+    private fun space(): TextView = TextView(this).apply { setPadding(0, 16, 0, 16) }
 
-    private fun startOverlay() {
-        if (!Settings.canDrawOverlays(this)) { requestOverlay(); return }
-        startService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
-    }
+    private fun button(label: String, action: () -> Unit): Button =
+        Button(this).apply { text = label; setOnClickListener { action() } }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     private fun isAccessibilityOn(): Boolean {
         val expected = "$packageName/${com.example.aioverlay.screen.ScreenControlService::class.java.canonicalName}"
@@ -85,7 +111,9 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 42 && resultCode == RESULT_OK && data != null) {
             CaptureResultHolder.save(resultCode, data)
+            toast("Запись экрана разрешена ✓")
         }
+        onResume()
     }
 
     override fun onRequestPermissionsResult(
@@ -93,21 +121,7 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 11 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            // микрофон разрешён — голосовой режим готов
+            toast("Микрофон разрешён ✓")
         }
     }
-}
-
-object CaptureResultHolder {
-    var resultCode: Int = Int.MIN_VALUE
-        private set
-    var data: Intent? = null
-        private set
-
-    fun save(code: Int, intent: Intent) {
-        resultCode = code
-        data = intent
-    }
-
-    val isReady: Boolean get() = data != null
 }
