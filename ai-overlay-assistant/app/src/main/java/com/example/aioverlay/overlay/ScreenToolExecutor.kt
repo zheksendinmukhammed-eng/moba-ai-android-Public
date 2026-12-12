@@ -59,8 +59,73 @@ class ScreenToolExecutor(
                 } ?: shizukuOnly { ShizukuControl.keyevent(code); "Нажата кнопка $button" }
             }
             "done" -> "Задача завершена: ${args.optString("summary")}"
+            "open_app" -> openApp(args.getString("name"))
+            "open_url" -> {
+                val url = args.getString("url")
+                val fixed = if (!url.startsWith("http")) "https://$url" else url
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fixed))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Открываю $fixed"
+            }
+            "open_settings" -> {
+                val panel = when (args.optString("panel")) {
+                    "wifi" -> android.provider.Settings.Panel.ACTION_WIFI
+                    "bluetooth" -> android.provider.Settings.Panel.ACTION_BLUETOOTH
+                    "internet" -> android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+                    "volume" -> android.provider.Settings.Panel.ACTION_VOLUME
+                    "nfc" -> android.provider.Settings.Panel.ACTION_NFC
+                    else -> null
+                }
+                if (panel == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Открыл настройки"
+                } else {
+                    context.startActivity(android.content.Intent(panel)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Открыл панель настроек — подтвердите одним тапом"
+                }
+            }
+            "share_text" -> {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .putExtra(android.content.Intent.EXTRA_TEXT, args.getString("text"))
+                        .setType("text/plain")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Открыл меню отправки текста"
+            }
+            "dial" -> {
+                context.startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_DIAL,
+                        android.net.Uri.parse("tel:${args.getString("number")}")
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Открыл звонилку"
+            }
             else -> "Неизвестный инструмент: $name"
         }
+    }
+
+    private fun openApp(query: String): String {
+        val pm = context.packageManager
+        val apps = pm.getInstalledApplications(0)
+        val q = query.trim().lowercase()
+        var fallback: android.content.Intent? = null
+        for (app in apps) {
+            if (pm.getLaunchIntentForPackage(app.packageName) == null) continue
+            val label = pm.getApplicationLabel(app).toString().lowercase()
+            if (label.contains(q)) {
+                val intent = pm.getLaunchIntentForPackage(app.packageName)
+                    ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return "Открыл приложение «$query»"
+            }
+        }
+        return "Приложение «$query» не найдено. Скажите точное название из списка приложений."
     }
 
     private fun shizukuOnly(action: () -> String): String = when {
