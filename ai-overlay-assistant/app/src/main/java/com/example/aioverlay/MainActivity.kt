@@ -34,11 +34,28 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
         })
-        root.addView(button("2. Служба доступности") {
+        root.addView(button("2. Служба доступности (или Shizuku ниже)") {
             if (isAccessibilityOn()) toast("Уже включено ✓")
             else {
-                toast("Найдите «AI Overlay Screen Control» и включите; если переключатель заблокирован — см. подсказку на экране")
+                toast("Найдите «AI Overlay Screen Control» и включите; если переключатель заблокирован — см. подсказку внизу")
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        })
+        root.addView(button("2b. Shizuku — управление экраном БЕЗ доступности") {
+            when {
+                com.example.aioverlay.screen.ShizukuControl.granted() -> toast("Shizuku подключён ✓")
+                com.example.aioverlay.screen.ShizukuControl.binderAlive() -> {
+                    toast("Выдаю разрешение Shizuku…")
+                    com.example.aioverlay.screen.ShizukuControl.requestPermission()
+                }
+                else -> {
+                    if (!com.example.aioverlay.screen.ShizukuControl.openManager(this)) {
+                        toast("Установите Shizuku (github.com/RikkaApps/Shizuku → Releases), запустите его через «Беспроводная отладка», затем вернитесь")
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/RikkaApps/Shizuku/releases"))
+                        )
+                    }
+                }
             }
         })
         root.addView(button("3. Запись экрана и микрофон") {
@@ -64,7 +81,8 @@ class MainActivity : AppCompatActivity() {
                         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                     )
                 }
-                !isAccessibilityOn() -> toast("Шаг 2: включите службу доступности")
+                !isAccessibilityOn() && !com.example.aioverlay.screen.ShizukuControl.available() ->
+                    toast("Шаг 2 или 2b: включите доступность ИЛИ подключите Shizuku")
                 else -> {
                     toast("Запускаю…")
                     startService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
@@ -80,6 +98,11 @@ class MainActivity : AppCompatActivity() {
         status.text = buildString {
             append("Поверх окон: ").append(if (Settings.canDrawOverlays(this@MainActivity)) "✓" else "✗").append('\n')
             append("Доступность: ").append(if (isAccessibilityOn()) "✓" else "✗").append('\n')
+            append("Shizuku: ").append(
+                if (com.example.aioverlay.screen.ShizukuControl.granted()) "✓"
+                else if (com.example.aioverlay.screen.ShizukuControl.binderAlive()) "запущен, нужно разрешение"
+                else "не установлен"
+            ).append('\n')
             append("Экран: ").append(if (CaptureResultHolder.isReady) "✓" else "✗").append('\n')
             append("API-ключ: ").append(
                 if (com.example.aioverlay.settings.SettingsRepository(this@MainActivity).apiKey.isNotBlank()) "✓" else "✗"
