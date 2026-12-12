@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Overlay</string>
+    <string name="accessibility_label">AI Overlay Screen Control</string>
+    <string name="accessibility_description">Позволяет ИИ-ассистенту выполнять тапы, свайпы и читать содержимое экрана по вашей команде.</string>
+    <string name="chat_hint">Опишите задачу…</string>
+    <string name="btn_send">Отправить</string>
+    <string name="btn_mic">Голос</string>
+    <string name="btn_settings">Настройки</string>
+</resources>
