@@ -45,7 +45,7 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
 
     private fun describeError(response: Response): String = when {
         response.code == 401 || response.code == 403 ->
-            "ключ отклонён сервером (${response.code}) — проверьте API-ключ в настройках"
+            "ключ отклонён сервером (${response.code}) — проверьте ключ и убедитесь, что адрес API соответствует провайдеру ключа (Gemini → generativelanguage.googleapis.com, Groq → api.groq.com, OpenRouter → openrouter.ai)"
         response.code == 402 ->
             "нет средств на балансе (402) — используйте бесплатные модели с «:free» в названии или пополните баланс"
         response.code == 404 ->

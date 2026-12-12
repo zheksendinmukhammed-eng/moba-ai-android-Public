@@ -19,7 +19,7 @@ class AgentSession(
 ) {
     private val client = OpenRouterClient(settings)
     private val messages = JSONArray()
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(Dispatchers.Main)
     private var lastScreenshot: Bitmap? = null
 
     init {
@@ -43,14 +43,16 @@ class AgentSession(
             try {
                 var guard = 0
                 while (guard++ < 12) {
-                    val result = client.chat(messages, ToolRegistry.schemas())
-                        ?: run {
-                            onError(
-                                "Модели недоступны: ${client.lastError ?: "неизвестная ошибка"}.\n" +
-                                    "Проверьте настройки (шаг 3): адрес API, ключ, названия моделей."
-                            )
-                            return@launch
-                        }
+                    val result = withContext(Dispatchers.IO) {
+                        client.chat(messages, ToolRegistry.schemas())
+                    } ?: run {
+                        onError(
+                            "Модели недоступны: ${client.lastError ?: "неизвестная ошибка"}.\n" +
+                                "Проверьте настройки (шаг 3): адрес API должен соответствовать вашему ключу " +
+                                "(Gemini, Groq или OpenRouter), а модели — быть указаны верно."
+                        )
+                        return@launch
+                    }
                     val msg = result.assistantMessage
                     messages.put(JSONObject().put("role", "assistant").put("content", msg.optString("content", "")))
 
@@ -64,7 +66,7 @@ class AgentSession(
                         val call = toolCalls.getJSONObject(i)
                         val fn = call.getJSONObject("function")
                         val args = JSONObject(fn.optString("arguments", "{}"))
-                        val output = withContext(Dispatchers.Main) { executor.execute(fn.getString("name"), args) }
+                        val output = executor.execute(fn.getString("name"), args)
                         messages.put(
                             JSONObject()
                                 .put("role", "tool")
@@ -74,7 +76,7 @@ class AgentSession(
                     }
                 }
             } catch (e: Exception) {
-                onError(e.message ?: "Неизвестная ошибка")
+                onError("Ошибка: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 onThinking(false)
             }
