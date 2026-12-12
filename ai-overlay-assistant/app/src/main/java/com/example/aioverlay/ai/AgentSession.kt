@@ -45,7 +45,10 @@ class AgentSession(
                 while (guard++ < 12) {
                     val result = client.chat(messages, ToolRegistry.schemas())
                         ?: run {
-                            onError("Все модели исчерпали лимит. Добавьте больше моделей в настройках или пополните баланс.")
+                            onError(
+                                "Модели недоступны: ${client.lastError ?: "неизвестная ошибка"}.\n" +
+                                    "Проверьте настройки (шаг 3): адрес API, ключ, названия моделей."
+                            )
                             return@launch
                         }
                     val msg = result.assistantMessage

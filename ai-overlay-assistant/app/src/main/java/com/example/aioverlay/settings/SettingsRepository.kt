@@ -61,6 +61,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_ACTIVE_MODEL = "active_model_index"
         private const val KEY_SYSTEM_PROMPT = "system_prompt"
         private const val DEFAULT_MODELS =
-            "openai/gpt-4o-mini,anthropic/claude-3.5-haiku,google/gemini-flash-1.5,meta-llama/llama-3.1-8b-instruct"
+            "meta-llama/llama-3.3-70b-instruct:free,deepseek/deepseek-chat-v3-0324:free,qwen/qwen-2.5-72b-instruct:free,google/gemini-2.0-flash-exp:free"
     }
 }

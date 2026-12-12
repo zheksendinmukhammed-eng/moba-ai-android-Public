@@ -17,9 +17,17 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
 
     data class Result(val assistantMessage: JSONObject, val usedModel: String)
 
-    /** Sends the conversation; returns null when every model is exhausted. */
+    var lastError: String? = null
+        private set
+
+    /** Sends the conversation; returns null when no model could answer. */
     fun chat(messages: JSONArray, tools: JSONArray): Result? {
-        var model = settings.currentModel() ?: return null
+        lastError = null
+        var model = settings.currentModel() ?: run {
+            lastError = "список моделей пуст — заполните его в настройках"
+            return null
+        }
+        var last = "нет ответа от сервера"
         repeat(settings.models.size) {
             val response = callOnce(model, messages, tools)
             if (response.code == 200) {
@@ -27,16 +35,31 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
                 val choice = body.getJSONArray("choices").getJSONObject(0)
                 return Result(choice.getJSONObject("message"), model)
             }
-            if (!isRateLimitError(response.code, response.body)) return null
-            model = settings.advanceModel() ?: return null
+            last = describeError(response)
+            if (response.code == 401 || response.code == 403 || response.code == -1) return null
+            model = settings.advanceModel() ?: break
         }
+        lastError = last
         return null
     }
 
+    private fun describeError(response: Response): String = when {
+        response.code == 401 || response.code == 403 ->
+            "ключ отклонён сервером (${response.code}) — проверьте API-ключ в настройках"
+        response.code == 402 ->
+            "нет средств на балансе (402) — используйте бесплатные модели с «:free» в названии или пополните баланс"
+        response.code == 404 ->
+            "модель не найдена (404) — проверьте названия моделей в настройках"
+        response.code == 429 ->
+            "лимит запросов (429) — подождите или смените модель/провайдера"
+        response.code == -1 ->
+            "нет связи с сервером — проверьте интернет"
+        else -> "ошибка ${response.code}: ${response.body.take(150)}"
+    }
+
     private fun isRateLimitError(code: Int, body: String): Boolean =
-        code == 429 || code == 402 ||
-            body.contains("rate limit", ignoreCase = true) ||
-            body.contains("insufficient", ignoreCase = true)
+        code == 429 || code == 402 || code == 404 ||
+            body.contains("rate limit", ignoreCase = true)
 
     private fun callOnce(model: String, messages: JSONArray, tools: JSONArray): Response {
         val payload = JSONObject().apply {
