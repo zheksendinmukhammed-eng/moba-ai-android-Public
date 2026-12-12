@@ -48,6 +48,20 @@ class FloatingOverlayService : Service() {
         }
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         showBubble()
+        togglePanel()
+        addBubble("Система", greetingText())
+    }
+
+    private fun greetingText(): String {
+        val screenControl = com.example.aioverlay.screen.ScreenControlService.instance != null ||
+            com.example.aioverlay.screen.ShizukuControl.available()
+        return buildString {
+            append("✓ Ассистент запущен\n")
+            append(
+                if (screenControl) "Управление экраном: активно — могу тапать и свайпать"
+                else "Режим: чат — отвечаю текстом (тапы недоступны)"
+            )
+        }
     }
 
     @SuppressLint("InflateParams", "ClickableViewAccessibility")
