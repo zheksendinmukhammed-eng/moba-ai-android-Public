@@ -5,7 +5,6 @@ import com.example.aioverlay.ai.AgentSession
 import com.example.aioverlay.ai.ToolExecutor
 import com.example.aioverlay.screen.ScreenCaptureManager
 import com.example.aioverlay.screen.ScreenControlService
-import com.example.aioverlay.screen.ShizukuControl
 import com.example.aioverlay.settings.SettingsRepository
 import org.json.JSONObject
 
@@ -29,34 +28,38 @@ class ScreenToolExecutor(
             }
             "screen_state" -> describeScreen()
             "tap" -> {
-                val x = args.getInt("x"); val y = args.getInt("y")
-                ScreenControlService.instance?.let {
-                    it.tap(x.toFloat(), y.toFloat())
-                    "Тап выполнен: ($x, $y)"
-                } ?: shizukuOnly { ShizukuControl.tap(x, y); "Тап выполнен: ($x, $y)" }
+                val screen = ScreenControlService.instance
+                if (screen == null) noScreenControl()
+                else {
+                    screen.tap(args.getInt("x").toFloat(), args.getInt("y").toFloat())
+                    "Тап выполнен: (${args.getInt("x")}, ${args.getInt("y")})"
+                }
             }
             "swipe" -> {
-                val x1 = args.getInt("x1"); val y1 = args.getInt("y1")
-                val x2 = args.getInt("x2"); val y2 = args.getInt("y2")
-                val dur = args.optLong("durationMs", 300)
-                ScreenControlService.instance?.let {
-                    it.swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), dur)
+                val screen = ScreenControlService.instance
+                if (screen == null) noScreenControl()
+                else {
+                    screen.swipe(
+                        args.getInt("x1").toFloat(), args.getInt("y1").toFloat(),
+                        args.getInt("x2").toFloat(), args.getInt("y2").toFloat(),
+                        args.optLong("durationMs", 300)
+                    )
                     "Свайп выполнен"
-                } ?: shizukuOnly { ShizukuControl.swipe(x1, y1, x2, y2, dur); "Свайп выполнен" }
+                }
             }
             "type_text" -> {
-                val text = args.getString("text")
-                ScreenControlService.instance?.let {
-                    if (it.typeText(text)) "Текст введён" else "Не удалось ввести текст: нет фокуса в поле ввода"
-                } ?: shizukuOnly { ShizukuControl.typeText(text); "Текст введён (через input)" }
+                val screen = ScreenControlService.instance
+                if (screen?.typeText(args.getString("text")) == true) "Текст введён"
+                else "Не удалось ввести текст: включите тапы (шаг 4 в приложении) или используйте действия open_app/open_settings"
             }
             "press" -> {
                 val button = args.optString("button")
-                val code = if (button == "home") 3 else 4
-                ScreenControlService.instance?.let {
-                    if (button == "home") it.pressHome() else it.pressBack()
+                val screen = ScreenControlService.instance
+                if (screen == null) noScreenControl()
+                else {
+                    if (button == "home") screen.pressHome() else screen.pressBack()
                     "Нажата кнопка $button"
-                } ?: shizukuOnly { ShizukuControl.keyevent(code); "Нажата кнопка $button" }
+                }
             }
             "done" -> "Задача завершена: ${args.optString("summary")}"
             "open_app" -> openApp(args.getString("name"))
@@ -129,17 +132,12 @@ class ScreenToolExecutor(
         return "Приложение «$query» не найдено. Скажите точное название из списка приложений."
     }
 
-    private fun shizukuOnly(action: () -> String): String = when {
-        ShizukuControl.available() -> action()
-        ShizukuControl.binderAlive() -> "Shizuku запущен, но разрешение не выдано. Откройте приложение и нажмите кнопку Shizuku."
-        else -> "Управление экраном недоступно: включите Shizuku (шаг «Shizuku» в приложении) или службу доступности."
-    }
+    private fun noScreenControl(): String =
+        "Управление экраном выключено. Включите тапы (шаг 4 в приложении) или решайте задачу действиями open_app, open_settings, open_url, share_text, dial."
 
     private fun describeScreen(): String {
-        ScreenControlService.instance?.let {
-            return "Текущий экран:\n" + it.screenDescription().take(4000)
-        }
-        if (ShizukuControl.available()) return "Текущий экран:\n" + ShizukuControl.screenState().take(6000)
-        return "Чтение экрана недоступно: включите Shizuku или службу доступности"
+        val screen = ScreenControlService.instance
+            ?: return "Чтение экрана недоступно (нужны тапы, шаг 4 в приложении)."
+        return "Текущий экран:\n" + screen.screenDescription().take(4000)
     }
 }

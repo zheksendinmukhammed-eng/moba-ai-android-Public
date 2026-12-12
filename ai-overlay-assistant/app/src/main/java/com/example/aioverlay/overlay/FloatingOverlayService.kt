@@ -53,8 +53,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun greetingText(): String {
-        val screenControl = com.example.aioverlay.screen.ScreenControlService.instance != null ||
-            com.example.aioverlay.screen.ShizukuControl.available()
+        val screenControl = com.example.aioverlay.screen.ScreenControlService.instance != null
         return buildString {
             append("✓ Ассистент запущен\n")
             append(
