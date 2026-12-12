@@ -36,9 +36,19 @@ object ShizukuControl {
     fun available(): Boolean = granted()
 
     private fun exec(vararg cmd: String): String = try {
-        val process = Shizuku.newProcess(cmd, null, null)
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val err = process.errorStream.bufferedReader().use { it.readText() }
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java, Array<String>::class.java, String::class.java
+        )
+        method.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val process = method.invoke(null, cmd, null, null) as Process
+        val output = process.inputStream.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).readText()
+        }
+        val err = process.errorStream.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).readText()
+        }
         process.waitFor()
         (output + err).trim()
     } catch (e: Throwable) {
