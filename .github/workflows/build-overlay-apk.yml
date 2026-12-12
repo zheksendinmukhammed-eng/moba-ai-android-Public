@@ -39,7 +39,7 @@ jobs:
       - name: Сборка release-APK (подписанный)
         run: gradle --no-daemon assembleRelease
         env:
-          APK_KEYSTORE: release.keystore
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/release.keystore
           APK_KEY_ALIAS: ai-overlay
           APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-local-2026' }}
           APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-local-2026' }}
