@@ -17,8 +17,12 @@ class SettingsActivity : Activity() {
             setPadding(48, 48, 48, 48)
         }
 
+        val apiUrl = EditText(this).apply {
+            hint = "Адрес API (OpenRouter, Gemini, Groq…)"
+            setText(settings.apiUrl)
+        }
         val apiKey = EditText(this).apply {
-            hint = "API-ключ OpenRouter (sk-or-…)"
+            hint = "API-ключ провайдера"
             setText(settings.apiKey)
         }
         val models = EditText(this).apply {
@@ -30,12 +34,14 @@ class SettingsActivity : Activity() {
             setText(settings.systemPrompt)
         }
 
+        root.addView(apiUrl)
         root.addView(apiKey)
         root.addView(models)
         root.addView(systemPrompt)
         root.addView(Button(this).apply {
             text = "Сохранить"
             setOnClickListener {
+                settings.apiUrl = apiUrl.text.toString().trim()
                 settings.apiKey = apiKey.text.toString().trim()
                 settings.models = models.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 settings.resetModelFallback()

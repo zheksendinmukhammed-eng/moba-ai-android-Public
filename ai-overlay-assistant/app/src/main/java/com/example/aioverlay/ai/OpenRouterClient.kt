@@ -48,10 +48,8 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
             }
         }
         val request = Request.Builder()
-            .url("https://openrouter.ai/api/v1/chat/completions")
+            .url("${settings.apiUrl}/chat/completions")
             .header("Authorization", "Bearer ${settings.apiKey}")
-            .header("HTTP-Referer", "https://github.com/ai-overlay-assistant")
-            .header("X-Title", "AI Overlay Assistant")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
         return try {

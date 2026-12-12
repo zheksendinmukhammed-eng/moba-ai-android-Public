@@ -8,6 +8,13 @@ class SettingsRepository(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("ai_overlay_settings", Context.MODE_PRIVATE)
 
+    var apiUrl: String
+        get() = prefs.getString(
+            KEY_API_URL,
+            "https://openrouter.ai/api/v1"
+        ) ?: "https://openrouter.ai/api/v1"
+        set(value) = prefs.edit().putString(KEY_API_URL, value.trim().trimEnd('/')).apply()
+
     var apiKey: String
         get() = prefs.getString(KEY_API_KEY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_API_KEY, value).apply()
@@ -48,6 +55,7 @@ class SettingsRepository(context: Context) {
     }
 
     companion object {
+        private const val KEY_API_URL = "api_url"
         private const val KEY_API_KEY = "openrouter_api_key"
         private const val KEY_MODELS = "models"
         private const val KEY_ACTIVE_MODEL = "active_model_index"
