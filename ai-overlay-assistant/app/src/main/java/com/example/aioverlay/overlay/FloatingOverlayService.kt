@@ -34,7 +34,7 @@ class FloatingOverlayService : Service() {
     private lateinit var settings: SettingsRepository
     private lateinit var capture: ScreenCaptureManager
     private lateinit var bubble: View
-    private lateinit var panel: LinearLayout
+    private lateinit var panel: View
     private lateinit var chatLog: LinearLayout
     private lateinit var input: EditText
     private lateinit var status: TextView
@@ -50,9 +50,13 @@ class FloatingOverlayService : Service() {
         settings = SettingsRepository(this)
         capture = ScreenCaptureManager(this)
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        showBubble()
-        togglePanel()
-        addBubble("Система", greetingText())
+        try {
+            showBubble()
+            togglePanel()
+            addBubble("Система", greetingText())
+        } catch (e: Exception) {
+            android.util.Log.e("AiOverlay", "overlay init failed", e)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -150,7 +154,7 @@ class FloatingOverlayService : Service() {
             wm.removeView(panel)
             return
         }
-        panel = LayoutInflater.from(this).inflate(R.layout.overlay_chat, null) as LinearLayout
+        panel = LayoutInflater.from(this).inflate(R.layout.overlay_chat, null)
         chatLog = panel.findViewById(R.id.chatLog)
         input = panel.findViewById(R.id.chatInput)
         status = panel.findViewById(R.id.status)
@@ -207,13 +211,17 @@ class FloatingOverlayService : Service() {
     }
 
     private fun addBubble(author: String, text: String) {
-        if (!::chatLog.isInitialized || chatLog.parent == null) return
-        val view = TextView(this).apply {
-            this.text = "$author: $text"
-            setPadding(12, 12, 12, 12)
+        try {
+            if (!::chatLog.isInitialized || chatLog.parent == null) return
+            val view = TextView(this).apply {
+                this.text = "$author: $text"
+                setPadding(12, 12, 12, 12)
+            }
+            chatLog.addView(view)
+            panel.post { panel.invalidate() }
+        } catch (e: Exception) {
+            android.util.Log.e("AiOverlay", "addBubble failed", e)
         }
-        chatLog.addView(view)
-        panel.post { panel.invalidate() }
     }
 
     override fun onDestroy() {
