@@ -224,6 +224,11 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         voice?.destroy()
         if (::bubble.isInitialized && bubble.parent != null) wm.removeView(bubble)

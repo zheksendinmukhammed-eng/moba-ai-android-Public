@@ -138,6 +138,13 @@ class MainActivity : AppCompatActivity() {
             ?.contains(expected) == true
     }
 
+    override fun onDestroy() {
+        if (isFinishing) {
+            stopService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
+        }
+        super.onDestroy()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 42 && resultCode == RESULT_OK && data != null) {
