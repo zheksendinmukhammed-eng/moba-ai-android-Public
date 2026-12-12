@@ -2,7 +2,7 @@ package com.example.aioverlay.screen
 
 import android.content.Context
 import android.content.pm.PackageManager
-import dev.rikka.shizuku.Shizuku
+import rikka.shizuku.Shizuku
 
 object ShizukuControl {
 
