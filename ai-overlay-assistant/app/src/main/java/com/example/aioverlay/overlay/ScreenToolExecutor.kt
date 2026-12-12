@@ -72,7 +72,7 @@ class ScreenToolExecutor(
             "open_settings" -> {
                 val panel = when (args.optString("panel")) {
                     "wifi" -> android.provider.Settings.Panel.ACTION_WIFI
-                    "bluetooth" -> android.provider.Settings.Panel.ACTION_BLUETOOTH
+                    "bluetooth" -> "android.settings.BLUETOOTH_SETTINGS"
                     "internet" -> android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY
                     "volume" -> android.provider.Settings.Panel.ACTION_VOLUME
                     "nfc" -> android.provider.Settings.Panel.ACTION_NFC
@@ -85,7 +85,8 @@ class ScreenToolExecutor(
                 } else {
                     context.startActivity(android.content.Intent(panel)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    "Открыл панель настроек — подтвердите одним тапом"
+                    if (panel.startsWith("android.settings.panel")) "Открыл панель настроек — подтвердите одним тапом"
+                    else "Открыл настройки"
                 }
             }
             "share_text" -> {
