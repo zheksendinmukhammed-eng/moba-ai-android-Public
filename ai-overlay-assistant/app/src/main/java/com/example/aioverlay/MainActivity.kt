@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(button("4. API-ключ OpenRouter") {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
+        root.addView(button("❓ ПОДРОБНАЯ ИНСТРУКЦИЯ: как включить тапы") { showHelp() })
         root.addView(space())
         root.addView(button("ЗАПУСТИТЬ АССИСТЕНТА") {
             when {
@@ -110,6 +111,35 @@ class MainActivity : AppCompatActivity() {
                 if (com.example.aioverlay.settings.SettingsRepository(this@MainActivity).apiKey.isNotBlank()) "✓" else "✗"
             )
         }
+    }
+
+    private fun showHelp() {
+        val message = buildString {
+            appendLine("ТАПЫ работают через Шизуку или службу доступности — другого способа в Android нет.")
+            appendLine()
+            appendLine("СПОСОБ 1 — ШИЗУКУ (рекомендую, только телефон, без ПК):")
+            appendLine("1. Установите Shizuku: github.com/RikkaApps/Shizuku/releases (файл shizuku-…apk)")
+            appendLine("2. Настройки → О телефоне → 7 раз тапните «Номер сборки» → появятся «Для разработчиков»")
+            appendLine("3. Для разработчиков → включите «Беспроводная отладка»")
+            appendLine("4. Откройте Shizuku → «Запуск через беспроводную отладку» → «Сопряжение»")
+            appendLine("5. Телефон покажет код из 6 цифр — введите его в Shizuku (появится уведомление или окно ввода)")
+            appendLine("6. После сопряжения в Shizuku нажмите «Запустить»")
+            appendLine("7. Вернитесь сюда, нажмите «2b. Shizuku» → «Разрешить» → статус Shizuku ✓")
+            appendLine()
+            appendLine("СПОСОБ 2 — СЛУЖБА ДОСТУПНОСТИ:")
+            appendLine("1. Настройки → Приложения → AI Overlay → меню «⋮» → «Разрешить ограниченные настройки»")
+            appendLine("2. Настройки → Спец. возможности (Специальные возможности) → «AI Overlay Screen Control» → включить → «Разрешить»")
+            appendLine()
+            appendLine("ЕСЛИ У ВАС XIAOMI / REDMI / POCO:")
+            appendLine("В «Для разработчиков» также включите «Установка через USB» и «Отладка по USB (настройки безопасности)» — иначе Шизуку и доступность будут блокироваться.")
+            appendLine()
+            appendLine("После любого способа нажмите «ЗАПУСТИТЬ АССИСТЕНТА» — статус покажет «управление экраном активно».")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Как включить управление экраном")
+            .setMessage(message)
+            .setPositiveButton("Понятно", null)
+            .show()
     }
 
     private fun hint(): TextView = TextView(this).apply {
