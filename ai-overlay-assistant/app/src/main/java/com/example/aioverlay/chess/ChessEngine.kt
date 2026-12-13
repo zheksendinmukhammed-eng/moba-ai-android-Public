@@ -15,7 +15,7 @@ class ChessEngine {
         val isCastle: Boolean = false
     )
 
-    private data class Undo(
+    data class Undo(
         val captured: Int, val capturedSq: Int,
         val castling: Int, val ep: Int
     )
