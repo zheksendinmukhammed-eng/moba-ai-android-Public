@@ -40,6 +40,41 @@ class ChessEngine {
         ep = -1
     }
 
+    /**
+     * Определяет, какой ход был сделан, сравнивая занятость клеток до и после.
+     * occ: 0 = пусто, 1 = белая фигура, -1 = чёрная. Возвращает ход или null.
+     */
+    fun inferMove(before: IntArray, after: IntArray): Move? {
+        val matches = ArrayList<Move>(4)
+        val occ = IntArray(64)
+        for (m in legalMoves()) {
+            System.arraycopy(before, 0, occ, 0, 64)
+            occ[m.from] = 0
+            if (m.isEP) {
+                val capSq = if (whiteToMove) m.to + 8 else m.to - 8
+                occ[capSq] = 0
+            }
+            occ[m.to] = if (whiteToMove) 1 else -1
+            if (m.isCastle) {
+                when (m.to) {
+                    62 -> { occ[63] = 0; occ[61] = 1 }
+                    58 -> { occ[56] = 0; occ[59] = 1 }
+                    6 -> { occ[7] = 0; occ[5] = -1 }
+                    2 -> { occ[0] = 0; occ[3] = -1 }
+                }
+            }
+            if (occ.contentEquals(after)) matches.add(m)
+        }
+        if (matches.isEmpty()) return null
+        return matches.firstOrNull { it.promo == QUEEN } ?: matches[0]
+    }
+
+    /** Занятость клеток текущей позиции: 0 пусто, 1 белая, -1 чёрная. */
+    fun occupancy(): IntArray = IntArray(64) { i ->
+        val p = board[i]
+        if (p > 0) 1 else if (p < 0) -1 else 0
+    }
+
     fun isWhitePiece(p: Int): Boolean = p > 0
 
     /** Копия позиции для поиска в отдельном потоке. */
