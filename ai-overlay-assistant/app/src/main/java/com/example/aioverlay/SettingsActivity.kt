@@ -56,6 +56,11 @@ class SettingsActivity : Activity() {
                     modelList = com.example.aioverlay.settings.SettingsRepository.MODELS_GROQ
                     autoFixed = true
                 }
+                "openai" -> if (!url.contains("api.openai.com")) {
+                    url = com.example.aioverlay.settings.SettingsRepository.URL_OPENAI
+                    modelList = com.example.aioverlay.settings.SettingsRepository.MODELS_OPENAI
+                    autoFixed = true
+                }
             }
             settings.apiUrl = url
             settings.apiKey = key

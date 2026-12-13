@@ -11,19 +11,19 @@ android {
         applicationId = "eng.zheksendin.aioverlay"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.6.0"
+        versionCode = 20
+        versionName = "0.6.1"
     }
 
     signingConfigs {
         create("release") {
             val keystorePath = System.getenv("APK_KEYSTORE")
-            if (keystorePath != null) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("APK_STORE_PASSWORD")
-                keyAlias = System.getenv("APK_KEY_ALIAS")
-                keyPassword = System.getenv("APK_KEY_PASSWORD")
-            }
+                ?: "${rootProject.projectDir}/signing/release.keystore"
+            storeFile = file(keystorePath)
+            storeType = "PKCS12"
+            storePassword = System.getenv("APK_STORE_PASSWORD") ?: "ai-overlay-signing-2026"
+            keyAlias = System.getenv("APK_KEY_ALIAS") ?: "ai-overlay"
+            keyPassword = System.getenv("APK_STORE_PASSWORD") ?: "ai-overlay-signing-2026"
         }
     }
 
@@ -31,9 +31,7 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (System.getenv("APK_KEYSTORE") != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

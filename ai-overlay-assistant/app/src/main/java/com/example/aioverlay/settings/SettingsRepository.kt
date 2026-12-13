@@ -44,12 +44,14 @@ class SettingsRepository(context: Context) {
     fun effectiveUrl(): String = when {
         providerOfKey(apiKey) == "gemini" && !apiUrl.contains("generativelanguage") -> URL_GEMINI
         providerOfKey(apiKey) == "groq" && !apiUrl.contains("groq") -> URL_GROQ
+        providerOfKey(apiKey) == "openai" && !apiUrl.contains("api.openai.com") -> URL_OPENAI
         else -> apiUrl
     }
 
     fun effectiveModels(): List<String> = when {
         providerOfKey(apiKey) == "gemini" && models.none { it.startsWith("gemini") } -> MODELS_GEMINI
         providerOfKey(apiKey) == "groq" && models.none { it.contains("llama") } -> MODELS_GROQ
+        providerOfKey(apiKey) == "openai" && models.none { it.startsWith("gpt") } -> MODELS_OPENAI
         else -> models
     }
 
@@ -73,14 +75,17 @@ class SettingsRepository(context: Context) {
         const val URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
         const val URL_GROQ = "https://api.groq.com/openai/v1"
         const val URL_OPENROUTER = "https://openrouter.ai/api/v1"
+        const val URL_OPENAI = "https://api.openai.com/v1"
 
         val MODELS_GEMINI = listOf("gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash")
         val MODELS_GROQ = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+        val MODELS_OPENAI = listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
 
         fun providerOfKey(key: String): String = when {
             key.startsWith("AIza") -> "gemini"
             key.startsWith("gsk_") -> "groq"
             key.startsWith("sk-or-") -> "openrouter"
+            key.startsWith("sk-") -> "openai"
             else -> "unknown"
         }
 

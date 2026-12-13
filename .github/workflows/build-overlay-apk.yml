@@ -29,20 +29,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.9"
-      - name: Генерация ключа подписи
-        run: |
-          keytool -genkeypair -v -keystore release.keystore -alias ai-overlay \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-local-2026' }}" \
-            -keypass "${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-local-2026' }}" \
-            -dname "CN=AI Overlay Assistant, O=zheksendinmukhammed-eng"
       - name: Сборка release-APK (подписанный)
         run: gradle --no-daemon assembleRelease
         env:
-          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/release.keystore
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
           APK_KEY_ALIAS: ai-overlay
-          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-local-2026' }}
-          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-local-2026' }}
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
       - name: Сборка debug-APK
         run: gradle --no-daemon assembleDebug
       - name: Загрузка артефакта
