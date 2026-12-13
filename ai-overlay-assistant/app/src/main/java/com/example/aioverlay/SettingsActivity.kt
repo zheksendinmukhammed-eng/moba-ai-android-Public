@@ -41,11 +41,33 @@ class SettingsActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Сохранить"
             setOnClickListener {
-                settings.apiUrl = apiUrl.text.toString().trim()
-                settings.apiKey = apiKey.text.toString().trim()
-                settings.models = models.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val key = apiKey.text.toString().trim()
+                var url = apiUrl.text.toString().trim()
+                var modelList = models.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                var autoFixed = false
+                when (com.example.aioverlay.settings.SettingsRepository.providerOfKey(key)) {
+                    "gemini" -> if (!url.contains("generativelanguage")) {
+                        url = com.example.aioverlay.settings.SettingsRepository.URL_GEMINI
+                        modelList = com.example.aioverlay.settings.SettingsRepository.MODELS_GEMINI
+                        autoFixed = true
+                    }
+                    "groq" -> if (!url.contains("groq")) {
+                        url = com.example.aioverlay.settings.SettingsRepository.URL_GROQ
+                        modelList = com.example.aioverlay.settings.SettingsRepository.MODELS_GROQ
+                        autoFixed = true
+                    }
+                }
+                settings.apiUrl = url
+                settings.apiKey = key
+                settings.models = modelList
                 settings.resetModelFallback()
                 settings.systemPrompt = systemPrompt.text.toString()
+                if (autoFixed) {
+                    android.widget.Toast.makeText(
+                        this, "Определил провайдера по ключу — адрес и модели обновлены автоматически",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
                 finish()
             }
         })
