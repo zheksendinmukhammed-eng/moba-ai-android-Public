@@ -90,7 +90,7 @@ class AgentSession(
 
     private fun foregroundPackage(): String = try {
         com.example.aioverlay.screen.ScreenControlService.instance
-            ?.rootInActiveWindow?.packageName ?: ""
+            ?.rootInActiveWindow?.packageName?.toString() ?: ""
     } catch (e: Exception) {
         ""
     }
