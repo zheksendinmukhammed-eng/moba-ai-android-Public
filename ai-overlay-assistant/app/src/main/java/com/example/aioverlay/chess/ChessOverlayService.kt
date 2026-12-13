@@ -28,16 +28,14 @@ import android.widget.SeekBar
 import android.widget.TextView
 import com.example.aioverlay.CaptureResultHolder
 import com.example.aioverlay.MainActivity
-import com.example.aioverlay.chess.ChessEngine.Companion.QUEEN
 import com.example.aioverlay.screen.ScreenCaptureManager
 import com.example.aioverlay.screen.ScreenControlService
 
 /**
- * Плавающий шахматный «мод-меню».
- * Два режима: своя доска против движка и «снайпер» — бот играет в любом
- * шахматном приложении: читает доску с экрана и сам тапает ответ.
- * Всё офлайн: движок внутри, без API и интернета.
- * Калибровка — ползунками в самой панели; сетка-превью сквозная для касаний.
+ * Минимальный шахматный «мод-меню»: маленькое окно, две кнопки.
+ * «Доска» — выделить доску на экране, «ИИ» — включить/выключить бота.
+ * Дальше всё автоматически: бот сам следит за доской, сам видит ход
+ * соперника и сам тапает ответ. Офлайн, без API.
  */
 class ChessOverlayService : Service() {
 
@@ -45,27 +43,25 @@ class ChessOverlayService : Service() {
     private lateinit var engine: ChessEngine
     private lateinit var boardView: ChessBoardView
     private lateinit var status: TextView
-    private lateinit var btnBot: Button
-    private lateinit var btnCalibrate: Button
-    private lateinit var btnAuto: Button
-    private lateinit var btnStep: Button
-    private lateinit var btnBack: Button
-    private lateinit var btnSniper: Button
+    private lateinit var btnAi: Button
     private lateinit var calibRows: LinearLayout
+    private lateinit var btnFlip: Button
     private var panelParams: WindowManager.LayoutParams? = null
     private var previewView: PreviewGridView? = null
 
     private var capture = ScreenCaptureManager(this)
     private var captureStarted = false
 
-    private var botSide = 0 // 0 выкл, 1 белые, -1 чёрные
-    private var selected = -1
-    private var thinking = false
+    private var aiOn = false
+    private var synced = false
+    private var botWhite = true
     private var gameOver = false
-
-    private var sniperMode = false
-    private var engineStarted = false
-    private var autoMove = true
+    private var startTicks = 0
+    private var busy = false
+    private var botThinking = false
+    private var awaitingScreen = false
+    private var awaitTicks = 0
+    private var gen = 0
     private var boardRect: BoardReader.BoardRect? = null
 
     private var calibLeft = 0.06f
@@ -74,6 +70,7 @@ class ChessOverlayService : Service() {
     private var calibBottom = 0.96f
 
     private val handler = Handler(Looper.getMainLooper())
+    private val watcher = Runnable { tick() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -86,7 +83,7 @@ class ChessOverlayService : Service() {
         loadSavedRect()
         try {
             showPanel()
-            updateStatus("Ход белых. Тапни фигуру, затем клетку.")
+            updateStatus(if (boardRect == null) "Выдели доску кнопкой «Доска», потом включи ИИ" else "Доска сохранена. Включи ИИ")
         } catch (e: Exception) {
             android.util.Log.e("ChessBot", "init failed", e)
         }
@@ -118,7 +115,7 @@ class ChessOverlayService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setContentTitle("Шахматный бот активен")
-            .setContentText("Движок работает офлайн, без API")
+            .setContentText("Офлайн, без API")
             .setContentIntent(openApp)
             .setOngoing(true)
             .build()
@@ -128,19 +125,19 @@ class ChessOverlayService : Service() {
 
     private fun panelBackground(): GradientDrawable = GradientDrawable().apply {
         setColor(Color.parseColor("#F0161B22"))
-        cornerRadius = dp(18).toFloat()
+        cornerRadius = dp(16).toFloat()
     }
 
     private fun buttonBackground(color: String): GradientDrawable = GradientDrawable().apply {
         setColor(Color.parseColor(color))
-        cornerRadius = dp(12).toFloat()
+        cornerRadius = dp(10).toFloat()
     }
 
     private fun makeButton(text: String, bg: String, onClick: () -> Unit): Button =
         Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            textSize = 12f
+            textSize = 11f
             background = buttonBackground(bg)
             setOnClickListener { onClick() }
         }
@@ -150,21 +147,31 @@ class ChessOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = panelBackground()
-            setPadding(dp(12), dp(8), dp(12), dp(12))
+            setPadding(dp(10), dp(6), dp(10), dp(10))
         }
 
         val title = TextView(this).apply {
-            text = "♛ Шахматный бот"
+            text = "♛ Шах-бот"
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
+        }
+        val reset = TextView(this).apply {
+            text = "↺"
+            setTextColor(Color.parseColor("#9FB4D8"))
+            textSize = 16f
+            setPadding(dp(10), dp(2), dp(10), dp(2))
+            setOnClickListener { resetGame() }
         }
         val close = TextView(this).apply {
             text = "✕"
             setTextColor(Color.parseColor("#E57373"))
-            textSize = 17f
-            setPadding(dp(14), dp(2), dp(6), dp(2))
+            textSize = 16f
+            setPadding(dp(4), dp(2), dp(6), dp(2))
             setOnClickListener {
+                aiOn = false
+                gen++
+                handler.removeCallbacks(watcher)
                 exitCalibration()
                 stopSelf()
             }
@@ -173,25 +180,46 @@ class ChessOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(reset)
             addView(close)
         }
         root.addView(titleRow)
 
         boardView = ChessBoardView(this).apply {
             pieceAt = { sq -> engine.board[sq] }
-            onSquareTap = { sq -> onSquareTap(sq) }
+            onSquareTap = null
         }
         root.addView(
             boardView,
-            LinearLayout.LayoutParams(dp(292), dp(292)).apply { topMargin = dp(8) }
+            LinearLayout.LayoutParams(dp(164), dp(164)).apply {
+                topMargin = dp(6)
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
         )
 
         status = TextView(this).apply {
             setTextColor(Color.parseColor("#DDE3EE"))
-            textSize = 13f
+            textSize = 12f
             setPadding(dp(4), dp(6), dp(4), dp(2))
         }
         root.addView(status)
+
+        val btnBoard = makeButton("📐 Доска", "#2979FF") { toggleCalibration() }
+        btnAi = makeButton("ИИ: ВЫКЛ", "#1E242E") { toggleAi() }
+        val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        btnRow.addView(
+            btnBoard,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+        )
+        btnRow.addView(
+            btnAi,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        root.addView(
+            btnRow,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(6) }
+        )
 
         calibRows = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -213,6 +241,16 @@ class ChessOverlayService : Service() {
             calibBottom = (v / 100f).coerceIn(calibTop + 0.2f, 1f)
             refreshPreview()
         })
+        btnFlip = makeButton(flipLabel(), "#1E242E") {
+            boardView.flipped = !boardView.flipped
+            btnFlip.text = flipLabel()
+            refreshPreview()
+        }
+        calibRows.addView(
+            btnFlip,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(4) }
+        )
         val calibBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         calibBtnRow.addView(
             makeButton("✓ Готово", "#2E7D32") { finishCalibration(true) },
@@ -233,46 +271,8 @@ class ChessOverlayService : Service() {
                 .apply { topMargin = dp(4) }
         )
 
-        btnBot = makeButton(botLabel(), "#1E242E") {
-            botSide = when (botSide) { 0 -> -1; -1 -> 1; else -> 0 }
-            btnBot.text = botLabel()
-            gameOver = false
-            if (!sniperMode) {
-                updateStatus(currentStatus())
-                maybeBotMoves()
-            }
-        }
-        val btnHint = makeButton("Совет", "#2979FF") { showHint() }
-        root.addView(horizontalRow(btnBot, btnHint), rowParams())
-
-        val btnNew = makeButton("Новая игра", "#1E242E") { newGame() }
-        val btnFlip = makeButton("⟳ Повернуть", "#1E242E") {
-            boardView.flipped = !boardView.flipped
-            boardView.invalidate()
-        }
-        root.addView(horizontalRow(btnNew, btnFlip), rowParams())
-
-        btnCalibrate = makeButton("📐 Калибровка доски", "#1E242E") { toggleCalibration() }
-        btnAuto = makeButton(autoLabel(), "#1E242E") {
-            autoMove = !autoMove
-            btnAuto.text = autoLabel()
-        }
-        root.addView(horizontalRow(btnCalibrate, btnAuto), rowParams())
-
-        btnStep = makeButton("▶ Соперник сходил", "#2962FF") { onSniperStep() }
-        btnBack = makeButton("← Своя доска", "#1E242E") { exitSniper() }
-        root.addView(horizontalRow(btnStep, btnBack), rowParams())
-
-        btnSniper = makeButton("🎯 Играть в другом приложении", "#2962FF") { enterSniper() }
-        root.addView(
-            btnSniper,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4) }
-        )
-
         panelParams = WindowManager.LayoutParams(
-            dp(316),
+            dp(216),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -282,8 +282,6 @@ class ChessOverlayService : Service() {
             y = dp(40)
         }
         wm.addView(root, panelParams)
-
-        setSniperVisibility(false)
 
         var downX = 0f
         var downY = 0f
@@ -302,6 +300,9 @@ class ChessOverlayService : Service() {
             }
         }
     }
+
+    private fun flipLabel(): String =
+        if (boardView.flipped) "⇅ Доска перевёрнута: ДА" else "⇅ Доска перевёрнута: НЕТ"
 
     private fun seekRow(label: String, initial: Float, onChange: (Int) -> Unit): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -328,28 +329,7 @@ class ChessOverlayService : Service() {
         return row
     }
 
-    private fun horizontalRow(a: Button, b: Button): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(a, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
-            addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-
-    private fun rowParams(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply { topMargin = dp(4) }
-
-    private fun setSniperVisibility(sniper: Boolean) {
-        btnCalibrate.visibility = if (sniper) View.VISIBLE else View.GONE
-        btnAuto.visibility = if (sniper) View.VISIBLE else View.GONE
-        btnStep.visibility = if (sniper) View.VISIBLE else View.GONE
-        btnBack.visibility = if (sniper) View.VISIBLE else View.GONE
-        btnSniper.visibility = if (sniper) View.GONE else View.VISIBLE
-    }
-
-    private fun autoLabel(): String = if (autoMove) "Авто-ход: ВКЛ" else "Авто-ход: ВЫКЛ"
-
-    // ---------- Калибровка: ползунки в панели + сквозная сетка ----------
+    // ---------- Калибровка ----------
 
     private fun toggleCalibration() {
         if (previewView?.parent != null) {
@@ -361,7 +341,7 @@ class ChessOverlayService : Service() {
 
     private fun enterCalibration() {
         if (!CaptureResultHolder.isReady) {
-            updateStatus("✗ Сначала дай запись экрана в приложении (шаг 2), затем калибровка")
+            updateStatus("✗ Сначала дай запись экрана в приложении (шаг 2)")
             return
         }
         ensureCapture()
@@ -396,7 +376,7 @@ class ChessOverlayService : Service() {
             }
         }
         calibRows.visibility = View.VISIBLE
-        updateStatus("Двигай ползунки: сетка должна лечь ровно на 64 клетки доски. Затем «✓ Готово».")
+        updateStatus("Двигай ползунки: сетка ровно на 64 клетки. Затем «✓ Готово».")
     }
 
     private fun refreshPreview() {
@@ -418,12 +398,12 @@ class ChessOverlayService : Service() {
             boardRect = BoardReader.BoardRect(
                 calibLeft, calibTop, calibRight, calibBottom, boardView.flipped
             )
+            synced = false
+            startTicks = 0
+            gen++
         }
         exitCalibration()
-        updateStatus(
-            if (save) "Доска откалибрована ✓. Начни партию в приложении и жми «▶ Соперник сходил»."
-            else "Калибровка отменена."
-        )
+        updateStatus(if (save) "Доска сохранена ✓. Открой партию и включи ИИ." else "Калибровка отменена.")
     }
 
     private fun exitCalibration() {
@@ -445,6 +425,7 @@ class ChessOverlayService : Service() {
                 prefs.getFloat("bottom", 0.96f),
                 prefs.getBoolean("flipped", false)
             )
+            boardView.flipped = prefs.getBoolean("flipped", false)
         }
     }
 
@@ -461,159 +442,235 @@ class ChessOverlayService : Service() {
         }
     }
 
-    // ---------- Режим «снайпер»: игра в другом приложении ----------
+    // ---------- ИИ ----------
 
-    private fun enterSniper() {
-        sniperMode = true
-        engineStarted = false
+    private fun toggleAi() {
+        aiOn = !aiOn
+        gen++
+        btnAi.text = if (aiOn) "ИИ: ВКЛ ✓" else "ИИ: ВЫКЛ"
+        btnAi.background = buttonBackground(if (aiOn) "#2E7D32" else "#1E242E")
+        if (aiOn) {
+            if (boardRect == null) {
+                aiOn = false
+                btnAi.text = "ИИ: ВЫКЛ"
+                btnAi.background = buttonBackground("#1E242E")
+                updateStatus("Сначала выдели доску кнопкой «Доска»")
+                return
+            }
+            if (!captureStarted && CaptureResultHolder.isReady) ensureCapture()
+            startTicks = 0
+            awaitingScreen = false
+            updateStatus(if (synced) "ИИ включён. Следлю за доской…" else "ИИ включён. Открой партию с начальной расстановкой")
+            handler.removeCallbacks(watcher)
+            handler.postDelayed(watcher, 500)
+        } else {
+            handler.removeCallbacks(watcher)
+            updateStatus("ИИ выключен")
+        }
+    }
+
+    private fun resetGame() {
+        gen++
         engine.reset()
-        selected = -1
         gameOver = false
+        synced = false
+        startTicks = 0
+        awaitingScreen = false
+        awaitTicks = 0
+        botThinking = false
         boardView.lastFrom = -1
         boardView.lastTo = -1
         boardView.hintFrom = -1
         boardView.hintTo = -1
-        boardView.selected = -1
-        boardView.targets = emptySet()
         boardView.invalidate()
-        setSniperVisibility(true)
-        val saved = boardRect
-        updateStatus(
-            if (saved == null)
-                "1) Жми «📐 Калибровка», подгони сетку под доску, «✓ Готово»\n2) Начни партию в шахматном приложении\n3) После каждого хода соперника жми «▶»"
-            else
-                "Калибровка сохранена ✓. Начни партию в шахматном приложении и жми «▶ Соперник сходил» после каждого хода соперника."
-        )
+        updateStatus(if (aiOn) "Сброшено. Жду начальную расстановку…" else "Сброшено")
     }
 
-    private fun exitSniper() {
-        exitCalibration()
-        sniperMode = false
-        engineStarted = false
-        engine.reset()
-        gameOver = false
-        selected = -1
-        boardView.lastFrom = -1
-        boardView.lastTo = -1
-        boardView.invalidate()
-        setSniperVisibility(false)
-        updateStatus("Ход белых. Тапни фигуру, затем клетку.")
-    }
-
-    private fun onSniperStep() {
-        if (!sniperMode || thinking) return
-        if (boardRect == null) {
-            updateStatus("Сначала жми «📐 Калибровка доски»")
+    private fun tick() {
+        if (!aiOn) return
+        handler.postDelayed(watcher, 2000)
+        if (busy || botThinking) return
+        if (boardRect == null) return
+        if (!CaptureResultHolder.isReady) {
+            updateStatus("✗ Нет записи экрана — шаг 2 в приложении")
             return
         }
         ensureCapture()
-        thinking = true
-        updateStatus("Читаю доску…")
+        if (!captureStarted) return
+        busy = true
+        val rect = boardRect!!
+        val myGen = gen
         Thread {
             val bmp = try { capture.capture() } catch (e: Exception) { null }
-            val occ = bmp?.let { BoardReader.readOccupancy(it, boardRect!!) }
-            handler.post { onOccupancyRead(occ) }
+            val occ = bmp?.let { BoardReader.readOccupancy(it, rect) }
+            handler.post {
+                busy = false
+                if (aiOn && myGen == gen) onScreen(occ)
+            }
         }.start()
     }
 
-    private fun onOccupancyRead(occ: IntArray?) {
-        thinking = false
+    private fun onScreen(occ: IntArray?) {
         if (occ == null) {
-            updateStatus("✗ Доска не читается — проверь калибровку (сетка ровно по доске) и запись экрана")
+            updateStatus("Не вижу доску — проверь выделение и запись экрана")
             return
         }
-        if (!engineStarted) {
+        if (!synced) {
             if (occ.contentEquals(engine.occupancy())) {
-                engineStarted = true
-                updateStatus(
-                    "Позиция прочитана ✓. " +
-                        if (botSide == 1) "Играю за белых…" else "Сходи (или пусть сойдёт соперник), затем «▶»."
-                )
-                maybeSniperReply()
+                startTicks++
+                if (startTicks >= 2) {
+                    synced = true
+                    botWhite = true
+                    updateStatus("Начало партии ✓. Играю белыми…")
+                    botMove()
+                } else {
+                    updateStatus("Вижу начальную расстановку…")
+                }
             } else {
-                updateStatus("✗ Экран не совпадает с началом партии. Начни новую партию с начальной расстановки и нажми ▶")
+                val move = engine.inferMove(engine.occupancy(), occ)
+                if (move != null) {
+                    engine.make(move)
+                    synced = true
+                    botWhite = false
+                    markLast(move)
+                    updateStatus("Соперник: ${engine.sqName(move.from)}→${engine.sqName(move.to)}. Думаю…")
+                    botMove()
+                } else {
+                    startTicks = 0
+                    updateStatus("Жду партию: открой доску с начальной расстановкой")
+                }
             }
             return
         }
+        if (occ.contentEquals(engine.occupancy())) {
+            if (awaitingScreen) {
+                awaitingScreen = false
+                awaitTicks = 0
+            }
+            if (!gameOver) {
+                val myTurn = engine.whiteToMove == botWhite
+                if (myTurn && !botThinking) botMove() else if (!myTurn) updateStatus("Ход соперника…")
+            }
+            return
+        }
+        if (awaitingScreen) {
+            awaitTicks++
+            if (awaitTicks > 6) {
+                awaitingScreen = false
+                awaitTicks = 0
+            } else {
+                return
+            }
+        }
         val move = engine.inferMove(engine.occupancy(), occ)
         if (move == null) {
-            updateStatus("✗ Ход не распознан. Дождись конца хода соперника и нажми ▶ ещё раз.")
+            updateStatus("Ход не распознан, пробую снова…")
             return
         }
         engine.make(move)
-        boardView.lastFrom = move.from
-        boardView.lastTo = move.to
-        boardView.invalidate()
+        markLast(move)
         updateStatus("Соперник: ${engine.sqName(move.from)}→${engine.sqName(move.to)}. Думаю…")
-        maybeSniperReply()
+        botMove()
     }
 
-    private fun maybeSniperReply() {
-        if (!engineStarted || gameOver || thinking) return
-        if ((engine.whiteToMove && botSide != 1) || (!engine.whiteToMove && botSide != -1)) {
-            updateStatus("Ход соперника — сходи в приложении и жми «▶».")
-            return
-        }
-        thinking = true
+    private fun botMove() {
+        if (gameOver || botThinking) return
+        botThinking = true
+        updateStatus("ИИ думает…")
         val snap = engine.snapshot()
+        val myGen = gen
         Thread {
-            val best = try { snap.bestMove(900) } catch (e: Exception) { null }
-            handler.post { onBotMoveComputed(best) }
+            val best = try { snap.bestMove(1200) } catch (e: Exception) { null }
+            handler.post {
+                botThinking = false
+                if (aiOn && myGen == gen) onBest(best)
+            }
         }.start()
     }
 
-    private fun onBotMoveComputed(best: ChessEngine.Move?) {
-        thinking = false
+    private fun onBest(best: ChessEngine.Move?) {
         if (best == null) {
-            updateStatus(currentStatus())
+            checkEnd()
             return
         }
-        val notation = "${engine.sqName(best.from)} → ${engine.sqName(best.to)}"
         engine.make(best)
-        boardView.lastFrom = best.from
-        boardView.lastTo = best.to
-        boardView.invalidate()
-        if (currentGameEnded()) return
-        if (best.promo != 0) {
-            updateStatus("Превращение! Сходи сам: $notation (выбери ферзя), затем «▶».")
-            return
-        }
-        if (!autoMove) {
-            updateStatus("Сходи за бота: $notation")
-            return
-        }
+        markLast(best)
+        if (checkEnd()) return
+        val notation = "${engine.sqName(best.from)} → ${engine.sqName(best.to)}"
         val acc = ScreenControlService.instance
         if (acc == null) {
-            updateStatus("Тапы выключены (шаг 4). Сходи сам: $notation")
+            setStatusSafe("Тапы выключены (шаг 4). Сходи сам: $notation")
             return
         }
         val from = squareCenter(best.from)
         val to = squareCenter(best.to)
+        setStatusSafe("ИИ: $notation")
+        awaitingScreen = true
+        awaitTicks = 0
         try {
             acc.tap(from.first, from.second) { ok1 ->
                 handler.postDelayed({
-                    if (!gameOver) {
-                        acc.tap(to.first, to.second) { ok2 ->
-                            handler.post {
-                                updateStatus(
-                                    if (ok1 && ok2) "Сделал ход: $notation. Жду ход соперника, потом «▶»."
-                                    else "Тап не прошёл. Сходи сам: $notation"
-                                )
+                    if (!aiOn) return@postDelayed
+                    acc.tap(to.first, to.second) { ok2 ->
+                        handler.post {
+                            if (!ok1 || !ok2) {
+                                awaitingScreen = false
+                                setStatusSafe("Тап не прошёл — сходи сам: $notation")
+                                return@post
                             }
+                            if (best.promo != 0) tapPromotion(best, acc)
+                            else setStatusSafe("Сделал ход: $notation. Ход соперника…")
                         }
                     }
                 }, 400)
             }
         } catch (e: Exception) {
-            updateStatus("Тап не удался. Сходи сам: $notation")
+            awaitingScreen = false
+            setStatusSafe("Тап не удался — сходи сам: $notation")
         }
+    }
+
+    private fun tapPromotion(best: ChessEngine.Move, acc: ScreenControlService) {
+        handler.postDelayed({
+            if (!aiOn) return@postDelayed
+            try {
+                val metrics = android.util.DisplayMetrics()
+                wm.defaultDisplay.getRealMetrics(metrics)
+                val cellH = (boardRect!!.bottomF - boardRect!!.topF) * metrics.heightPixels / 8f
+                var sr = best.to / 8
+                if (boardRect!!.flipped) sr = 7 - sr
+                val dir = if (sr <= 3) 1 else -1
+                val qr = (sr + dir).coerceIn(0, 7)
+                val y = boardRect!!.topF * metrics.heightPixels + (qr + 0.5f) * cellH
+                val x = squareCenter(best.to).first
+                acc.tap(x, y) { }
+            } catch (e: Exception) { }
+            setStatusSafe("Сделал ход (ферзь). Ход соперника…")
+        }, 700)
+    }
+
+    private fun checkEnd(): Boolean {
+        val legal = engine.legalMoves()
+        if (legal.isNotEmpty()) return false
+        gameOver = true
+        updateStatus(
+            if (engine.inCheck(engine.whiteToMove)) {
+                if (engine.whiteToMove) "☠ Мат — победили чёрные" else "☠ Мат — победили белые"
+            } else "🤝 Пат — ничья. Жми ↺ для новой партии"
+        )
+        return true
+    }
+
+    private fun markLast(move: ChessEngine.Move?) {
+        boardView.lastFrom = move?.from ?: -1
+        boardView.lastTo = move?.to ?: -1
+        boardView.invalidate()
     }
 
     private fun squareCenter(sq: Int): Pair<Float, Float> {
         val rect = boardRect!!
-        val wmService = getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
         val metrics = android.util.DisplayMetrics()
-        wmService.defaultDisplay.getRealMetrics(metrics)
+        wm.defaultDisplay.getRealMetrics(metrics)
         val left = rect.leftF * metrics.widthPixels
         val top = rect.topF * metrics.heightPixels
         val cellW = (rect.rightF - rect.leftF) * metrics.widthPixels / 8f
@@ -627,154 +684,13 @@ class ChessOverlayService : Service() {
         return Pair(left + (f + 0.5f) * cellW, top + (r + 0.5f) * cellH)
     }
 
-    private fun currentGameEnded(): Boolean {
-        val legal = engine.legalMoves()
-        if (legal.isNotEmpty()) return false
-        gameOver = true
-        updateStatus(
-            if (engine.inCheck(engine.whiteToMove)) {
-                if (engine.whiteToMove) "☠ Мат! Победили чёрные" else "☠ Мат! Победили белые"
-            } else "🤝 Пат — ничья"
-        )
-        return true
-    }
-
-    // ---------- Обычный режим: своя доска ----------
-
-    private fun botLabel(): String = when (botSide) {
-        0 -> "Бот: ВЫКЛ"
-        1 -> "Бот: за белых"
-        else -> "Бот: за чёрных"
-    }
-
-    private fun onSquareTap(sq: Int) {
-        if (sniperMode || thinking || gameOver) return
-        val legal = engine.legalMoves()
-        if (selected >= 0) {
-            val options = legal.filter { it.from == selected && it.to == sq }
-            if (options.isNotEmpty()) {
-                val move = options.firstOrNull { it.promo == QUEEN } ?: options[0]
-                selected = -1
-                boardView.selected = -1
-                boardView.targets = emptySet()
-                applyMove(move)
-                return
-            }
-        }
-        val p = engine.board[sq]
-        if (p != 0 && (p > 0) == engine.whiteToMove) {
-            selected = sq
-            boardView.selected = sq
-            boardView.targets = legal.filter { it.from == sq }.map { it.to }.toSet()
-            boardView.invalidate()
-        } else {
-            selected = -1
-            boardView.selected = -1
-            boardView.targets = emptySet()
-            boardView.invalidate()
-        }
-    }
-
-    private fun applyMove(move: ChessEngine.Move) {
-        engine.make(move)
-        boardView.lastFrom = move.from
-        boardView.lastTo = move.to
-        boardView.hintFrom = -1
-        boardView.hintTo = -1
-        boardView.invalidate()
-        updateStatus(currentStatus())
-        maybeBotMoves()
-    }
-
-    private fun currentStatus(): String {
-        if (gameOver) return status.text.toString()
-        val legal = engine.legalMoves()
-        if (legal.isEmpty()) {
-            gameOver = true
-            return if (engine.inCheck(engine.whiteToMove)) {
-                if (engine.whiteToMove) "☠ Мат! Победили чёрные" else "☠ Мат! Победили белые"
-            } else "🤝 Пат — ничья"
-        }
-        val side = if (engine.whiteToMove) "белых" else "чёрных"
-        val check = if (engine.inCheck(engine.whiteToMove)) " · ШАХ!" else ""
-        return "Ход $side$check. Тапни фигуру, затем клетку."
-    }
-
-    private fun updateStatus(text: String) {
+    private fun setStatusSafe(text: String) {
         try {
             if (::status.isInitialized) status.text = text
         } catch (e: Exception) { }
     }
 
-    private fun maybeBotMoves() {
-        if (sniperMode || gameOver || botSide == 0 || thinking) return
-        if ((engine.whiteToMove && botSide == 1) || (!engine.whiteToMove && botSide == -1)) {
-            botMove()
-        }
-    }
-
-    private fun botMove() {
-        thinking = true
-        updateStatus("Бот думает…")
-        val snap = engine.snapshot()
-        Thread {
-            val move = try { snap.bestMove(900) } catch (e: Exception) { null }
-            handler.post {
-                thinking = false
-                if (move != null && !gameOver) {
-                    applyMove(move)
-                } else {
-                    updateStatus(currentStatus())
-                }
-            }
-        }.start()
-    }
-
-    private fun showHint() {
-        if (thinking) return
-        if (sniperMode && !engineStarted) {
-            updateStatus("Сначала прочитай позицию кнопкой «▶»")
-            return
-        }
-        thinking = true
-        updateStatus("Ищу лучший ход…")
-        val snap = engine.snapshot()
-        Thread {
-            val move = try { snap.bestMove(900) } catch (e: Exception) { null }
-            handler.post {
-                thinking = false
-                if (move != null) {
-                    boardView.hintFrom = move.from
-                    boardView.hintTo = move.to
-                    boardView.invalidate()
-                    updateStatus("Совет: ${engine.sqName(move.from)} → ${engine.sqName(move.to)}")
-                } else {
-                    updateStatus(currentStatus())
-                }
-            }
-        }.start()
-    }
-
-    private fun newGame() {
-        engine.reset()
-        gameOver = false
-        thinking = false
-        engineStarted = false
-        selected = -1
-        boardView.lastFrom = -1
-        boardView.lastTo = -1
-        boardView.hintFrom = -1
-        boardView.hintTo = -1
-        boardView.selected = -1
-        boardView.targets = emptySet()
-        boardView.invalidate()
-        if (sniperMode) {
-            updateStatus("Новая партия. Начни её в приложении и жми «▶ Соперник сходил».")
-        } else {
-            updateStatus("Ход белых. Тапни фигуру, затем клетку.")
-            maybeBotMoves()
-        }
-    }
+    private fun updateStatus(text: String) = setStatusSafe(text)
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         stopSelf()
@@ -782,6 +698,9 @@ class ChessOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        aiOn = false
+        gen++
+        handler.removeCallbacks(watcher)
         exitCalibration()
         capture.stop()
         if (::boardView.isInitialized && boardView.parent != null) {
