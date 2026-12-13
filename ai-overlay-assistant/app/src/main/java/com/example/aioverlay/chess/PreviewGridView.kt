@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.View
 
 /**
  * Прозрачная сетка поверх экрана для калибровки. Окно полностью сквозное
