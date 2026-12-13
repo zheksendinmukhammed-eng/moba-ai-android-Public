@@ -39,6 +39,19 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".game.GameModeActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".game.GameAssistantService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Игровой ассистент: советы по драфту и live-подсказки поверх игры" />
+        </service>
+
         <service
             android:name=".overlay.FloatingOverlayService"
             android:exported="false"

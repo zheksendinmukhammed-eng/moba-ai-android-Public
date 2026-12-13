@@ -116,6 +116,15 @@
             android:textColor="#FFFFFF" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnGame"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="#1E242E"
+            android:text="🎮 Режим MLBB: драфт, live-советы, разбор матча"
+            android:textColor="#FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLaunch"
             android:layout_width="match_parent"
             android:layout_height="62dp"

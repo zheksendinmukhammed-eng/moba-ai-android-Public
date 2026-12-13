@@ -73,6 +73,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        findViewById<MaterialButton>(R.id.btnGame).setOnClickListener {
+            startActivity(Intent(this, com.example.aioverlay.game.GameModeActivity::class.java))
+        }
         findViewById<MaterialButton>(R.id.btnHelp).setOnClickListener { showHelp() }
     }
 
