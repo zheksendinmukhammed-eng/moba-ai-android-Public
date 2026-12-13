@@ -24,7 +24,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import eng.zheksendin.chessbot.chess.BoardReader
 import eng.zheksendin.chessbot.chess.ChessEngine
@@ -52,8 +51,6 @@ class BotService : Service() {
     private lateinit var btnFlip: Button
     private var panelParams: WindowManager.LayoutParams? = null
     private var previewView: PreviewGridView? = null
-    private val handleViews = ArrayList<View>(4)
-    private val handleParams = ArrayList<WindowManager.LayoutParams>(4)
     private var rootView: LinearLayout? = null
     private var bubble: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -261,22 +258,6 @@ class BotService : Service() {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        calibRows.addView(seekRow("Левый", calibLeft) { v ->
-            calibLeft = (v / 100f).coerceIn(0f, calibRight - 0.2f)
-            refreshPreview()
-        })
-        calibRows.addView(seekRow("Верх", calibTop) { v ->
-            calibTop = (v / 100f).coerceIn(0f, calibBottom - 0.2f)
-            refreshPreview()
-        })
-        calibRows.addView(seekRow("Правый", calibRight) { v ->
-            calibRight = (v / 100f).coerceIn(calibLeft + 0.2f, 1f)
-            refreshPreview()
-        })
-        calibRows.addView(seekRow("Низ", calibBottom) { v ->
-            calibBottom = (v / 100f).coerceIn(calibTop + 0.2f, 1f)
-            refreshPreview()
-        })
         btnFlip = makeButton(flipLabel(), "#1E242E") {
             boardViewFlip()
         }
@@ -469,31 +450,6 @@ class BotService : Service() {
     private fun flipLabel(): String =
         if (flipped) "⇅ Перевёрнута: ДА" else "⇅ Перевёрнута: НЕТ"
 
-    private fun seekRow(label: String, initial: Float, onChange: (Int) -> Unit): View {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val text = TextView(this).apply {
-            text = "$label: ${(initial * 100).toInt()}%"
-            setTextColor(Color.parseColor("#8A93A5"))
-            textSize = 11f
-        }
-        val seek = SeekBar(this).apply {
-            max = 100
-            progress = (initial * 100).toInt()
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    onChange(value)
-                    text.text = "$label: $value%"
-                }
-                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-            })
-        }
-        row.addView(text)
-        row.addView(seek)
-        return row
-    }
-
     // ---------- Калибровка ----------
 
     private fun toggleCalibration() {
@@ -522,6 +478,13 @@ class BotService : Service() {
                 rectGetter = {
                     BoardReader.BoardRect(calibLeft, calibTop, calibRight, calibBottom, flipped)
                 }
+                onRectChanged = { l, t, r, b ->
+                    calibLeft = l
+                    calibTop = t
+                    calibRight = r
+                    calibBottom = b
+                    refreshPreview()
+                }
             }
             previewView = view
             val wh = realScreen()
@@ -529,8 +492,7 @@ class BotService : Service() {
                 wh[0],
                 wh[1],
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT
             ).apply {
@@ -546,104 +508,15 @@ class BotService : Service() {
             }
         }
         calibRows.visibility = View.VISIBLE
-        addHandles()
-        updateStatus("Тяни синие круги по углам доски — сетка следует за пальцем. Затем «✓ Доска настроена».")
-    }
-
-    // ---------- Угловые маркеры (сенсорная калибровка) ----------
-
-    private fun realScreen(): IntArray {
-        val metrics = android.util.DisplayMetrics()
-        wm.defaultDisplay.getRealMetrics(metrics)
-        return intArrayOf(metrics.widthPixels, metrics.heightPixels)
-    }
-
-    private fun addHandles() {
-        removeHandles()
-        for (i in 0 until 4) {
-            val v = View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#CC2979FF"))
-                    setStroke(dp(2), Color.WHITE)
-                }
-                setOnTouchListener(makeHandleTouchListener(i))
-            }
-            val p = WindowManager.LayoutParams(
-                dp(30), dp(30),
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                PixelFormat.TRANSLUCENT
-            )
-            handleViews.add(v)
-            handleParams.add(p)
+        val root = rootView
+        if (root != null && root.parent != null) {
             try {
-                wm.addView(v, p)
-            } catch (e: Exception) {
-                android.util.Log.e("ChessBot", "handle add failed", e)
-            }
-        }
-        updateHandlePositions()
-    }
-
-    private fun removeHandles() {
-        for (v in handleViews) {
-            try {
-                if (v.parent != null) wm.removeView(v)
+                wm.removeView(root)
+                wm.addView(root, panelParams)
             } catch (e: Exception) { }
         }
-        handleViews.clear()
-        handleParams.clear()
+        updateStatus("Тяни сетку пальцем — она двигается целиком; у края — тянется этот край. Затем «✓ Доска настроена».")
     }
-
-    private fun updateHandlePositions() {
-        val wh = realScreen()
-        val xs = floatArrayOf(calibLeft, calibRight, calibRight, calibLeft)
-        val ys = floatArrayOf(calibTop, calibTop, calibBottom, calibBottom)
-        for (i in handleViews.indices) {
-            val p = handleParams[i]
-            p.x = (xs[i] * wh[0]).toInt() - p.width / 2
-            p.y = (ys[i] * wh[1]).toInt() - p.height / 2
-            try {
-                wm.updateViewLayout(handleViews[i], p)
-            } catch (e: Exception) { }
-        }
-    }
-
-    private fun makeHandleTouchListener(index: Int): View.OnTouchListener =
-        View.OnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> true
-                MotionEvent.ACTION_MOVE -> {
-                    val wh = realScreen()
-                    val nx = (event.rawX / wh[0]).coerceIn(0f, 1f)
-                    val ny = (event.rawY / wh[1]).coerceIn(0f, 1f)
-                    when (index) {
-                        0 -> {
-                            calibLeft = nx.coerceIn(0f, calibRight - 0.2f)
-                            calibTop = ny.coerceIn(0f, calibBottom - 0.2f)
-                        }
-                        1 -> {
-                            calibRight = nx.coerceIn(calibLeft + 0.2f, 1f)
-                            calibTop = ny.coerceIn(0f, calibBottom - 0.2f)
-                        }
-                        2 -> {
-                            calibRight = nx.coerceIn(calibLeft + 0.2f, 1f)
-                            calibBottom = ny.coerceIn(calibTop + 0.2f, 1f)
-                        }
-                        else -> {
-                            calibLeft = nx.coerceIn(0f, calibRight - 0.2f)
-                            calibBottom = ny.coerceIn(calibTop + 0.2f, 1f)
-                        }
-                    }
-                    updateHandlePositions()
-                    refreshPreview()
-                    true
-                }
-                else -> false
-            }
-        }
 
     private fun refreshPreview() {
         try {
@@ -678,7 +551,6 @@ class BotService : Service() {
         try {
             if (view != null && view.parent != null) wm.removeView(view)
         } catch (e: Exception) { }
-        removeHandles()
         if (::calibRows.isInitialized) calibRows.visibility = View.GONE
     }
 

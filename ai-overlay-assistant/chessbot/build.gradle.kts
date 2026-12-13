@@ -11,7 +11,7 @@ android {
         applicationId = "eng.zheksendin.chessbot"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
+        versionCode = 6
         versionName = "1.4.0"
     }
 
