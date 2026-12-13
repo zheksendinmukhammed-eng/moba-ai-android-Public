@@ -41,13 +41,25 @@ class SettingsRepository(context: Context) {
         ) ?: ""
         set(value) = prefs.edit().putString(KEY_SYSTEM_PROMPT, value).apply()
 
-    fun currentModel(): String? = models.getOrNull(activeModelIndex)
+    fun effectiveUrl(): String = when {
+        providerOfKey(apiKey) == "gemini" && !apiUrl.contains("generativelanguage") -> URL_GEMINI
+        providerOfKey(apiKey) == "groq" && !apiUrl.contains("groq") -> URL_GROQ
+        else -> apiUrl
+    }
+
+    fun effectiveModels(): List<String> = when {
+        providerOfKey(apiKey) == "gemini" && models.none { it.startsWith("gemini") } -> MODELS_GEMINI
+        providerOfKey(apiKey) == "groq" && models.none { it.contains("llama") } -> MODELS_GROQ
+        else -> models
+    }
+
+    fun currentModel(): String? = effectiveModels().getOrNull(activeModelIndex)
 
     fun advanceModel(): String? {
         val next = activeModelIndex + 1
-        if (next >= models.size) return null
+        if (next >= effectiveModels().size) return null
         activeModelIndex = next
-        return models[next]
+        return effectiveModels()[next]
     }
 
     fun resetModelFallback() {

@@ -3,38 +3,39 @@ package com.example.aioverlay
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var status: TextView
+    private lateinit var stOverlay: TextView
+    private lateinit var stScreen: TextView
+    private lateinit var stKey: TextView
+    private lateinit var stTaps: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 64, 48, 48)
-        }
-        status = TextView(this).apply { textSize = 16f }
-        root.addView(status)
-        root.addView(space())
+        setContentView(R.layout.activity_main)
+        stOverlay = findViewById(R.id.stOverlay)
+        stScreen = findViewById(R.id.stScreen)
+        stKey = findViewById(R.id.stKey)
+        stTaps = findViewById(R.id.stTaps)
 
-        root.addView(button("1. Поверх других окон") {
+        findViewById<MaterialButton>(R.id.btnOverlay).setOnClickListener {
             if (Settings.canDrawOverlays(this)) toast("Уже разрешено ✓")
             else startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
-        })
-        root.addView(button("2. Разрешить запись экрана") {
+        }
+        findViewById<MaterialButton>(R.id.btnCapture).setOnClickListener {
             toast("Подтвердите запись экрана в диалоге")
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 11)
@@ -44,19 +45,18 @@ class MainActivity : AppCompatActivity() {
                     .createScreenCaptureIntent(),
                 42
             )
-        })
-        root.addView(button("3. API-ключ OpenRouter") {
+        }
+        findViewById<MaterialButton>(R.id.btnKey).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
-        })
-        root.addView(button("4. ВКЛЮЧИТЬ ТАПЫ (как у автокликера)") {
+        }
+        findViewById<MaterialButton>(R.id.btnTaps).setOnClickListener {
             if (isAccessibilityOn()) toast("Уже включено ✓")
             else {
                 toast("Один раз разрешите «ограниченные настройки», затем включите службу")
                 openAccessibilityForService()
             }
-        })
-        root.addView(space())
-        root.addView(button("ЗАПУСТИТЬ АССИСТЕНТА") {
+        }
+        findViewById<MaterialButton>(R.id.btnLaunch).setOnClickListener {
             when {
                 !Settings.canDrawOverlays(this) -> {
                     toast("Сначала шаг 1: разрешение «поверх окон»")
@@ -72,14 +72,14 @@ class MainActivity : AppCompatActivity() {
                     startService(Intent(this, com.example.aioverlay.overlay.FloatingOverlayService::class.java))
                 }
             }
-        })
-        root.addView(button("❓ Почему не включаются тапы") { showHelp() })
-        setContentView(root)
+        }
+        findViewById<MaterialButton>(R.id.btnHelp).setOnClickListener { showHelp() }
     }
 
     private fun openAccessibilityForService() {
-        val service = com.example.aioverlay.screen.ScreenControlService::class.java
-        val componentName = android.content.ComponentName(this, service).flattenToString()
+        val componentName = android.content.ComponentName(
+            this, com.example.aioverlay.screen.ScreenControlService::class.java
+        ).flattenToString()
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             putExtra(":settings:fragment_args_key", componentName)
             putExtra(
@@ -92,14 +92,29 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        status.text = buildString {
-            append("Поверх окон: ").append(if (Settings.canDrawOverlays(this@MainActivity)) "✓" else "✗").append('\n')
-            append("Экран: ").append(if (CaptureResultHolder.isReady) "✓" else "✗").append('\n')
-            append("API-ключ: ").append(
-                if (com.example.aioverlay.settings.SettingsRepository(this@MainActivity).apiKey.isNotBlank()) "✓" else "✗"
-            ).append('\n')
-            append("Тапы (доступность): ").append(if (isAccessibilityOn()) "✓" else "✗")
+        val settings = com.example.aioverlay.settings.SettingsRepository(this)
+        bind(stOverlay, "Поверх окон", Settings.canDrawOverlays(this))
+        bind(stScreen, "Запись экрана (видит экран)", CaptureResultHolder.isReady)
+        bind(stKey, "API-ключ", settings.apiKey.isNotBlank())
+        bind(stTaps, "Тапы и свайпы", isAccessibilityOn())
+        if (settings.apiKey.isNotBlank()) {
+            val provider = com.example.aioverlay.settings.SettingsRepository.providerOfKey(settings.apiKey)
+            stKey.text = "${mark(true)} API-ключ (${
+                when (provider) {
+                    "gemini" -> "Gemini"
+                    "groq" -> "Groq"
+                    "openrouter" -> "OpenRouter"
+                    else -> "другой"
+                }
+            })"
         }
+    }
+
+    private fun mark(ok: Boolean): String = if (ok) "✓" else "✗"
+
+    private fun bind(view: TextView, label: String, ok: Boolean) {
+        view.text = "$mark(ok)  $label"
+        view.setTextColor(if (ok) Color.parseColor("#4CAF50") else Color.parseColor("#E57373"))
     }
 
     private fun showHelp() {
@@ -107,16 +122,14 @@ class MainActivity : AppCompatActivity() {
             appendLine("Тапы в Android даёт только служба доступности — автокликеры из Play Market используют её же.")
             appendLine()
             appendLine("1. Настройки → Приложения → AI Overlay → меню «⋮» (три точки) → «Разрешить ограниченные настройки»")
-            appendLine("2. Здесь: Настройки → Дополнительно → Спец. возможности (Настройки → Специальные возможности)")
-            appendLine("3. Найдите «AI Overlay Screen Control» → включить → «Разрешить»")
+            appendLine("2. Настройки → Спец. возможности → «AI Overlay Screen Control» → включить → «Разрешить»")
             appendLine()
             appendLine("ЕСЛИ ПЕРЕКЛЮЧАТЕЛЬ СЕРЫЙ (Redmi/Xiaomi/POCO):")
             appendLine("1. Настройки → О телефоне → 7 тапов по «Версия MIUI/HyperOS» → появятся «Для разработчиков»")
             appendLine("2. Для разработчиков → включите «Установка через USB» и «Отладка по USB (настройки безопасности)»")
             appendLine("   (нужна SIM-карта и вход в Mi-аккаунт; может быть таймер ~10 минут — это нормально)")
-            appendLine("3. После этого переключатель доступности разблокируется")
             appendLine()
-            appendLine("Без тапов ИИ всё равно: видит экран (скриншоты), открывает приложения, сайты, панели Wi-Fi/Bluetooth, звонилку и меню отправки.")
+            appendLine("Без тапов ИИ всё равно: видит экран, открывает приложения, сайты, панели Wi-Fi/Bluetooth, звонилку и меню отправки.")
         }
         AlertDialog.Builder(this)
             .setTitle("Как включить тапы")
@@ -124,11 +137,6 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Понятно", null)
             .show()
     }
-
-    private fun space(): TextView = TextView(this).apply { setPadding(0, 16, 0, 16) }
-
-    private fun button(label: String, action: () -> Unit): Button =
-        Button(this).apply { text = label; setOnClickListener { action() } }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 

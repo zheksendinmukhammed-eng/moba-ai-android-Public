@@ -45,9 +45,9 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
 
     private fun describeError(response: Response, model: String): String {
         val host = try {
-            java.net.URI(settings.apiUrl).host ?: settings.apiUrl
+            java.net.URI(settings.effectiveUrl()).host ?: settings.effectiveUrl()
         } catch (e: Exception) {
-            settings.apiUrl
+            settings.effectiveUrl()
         }
         return when {
             response.code == 401 || response.code == 403 ->
@@ -89,7 +89,7 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
             }
         }
         val request = Request.Builder()
-            .url("${settings.apiUrl}/chat/completions")
+            .url("${settings.effectiveUrl()}/chat/completions")
             .header("Authorization", "Bearer ${settings.apiKey}")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
