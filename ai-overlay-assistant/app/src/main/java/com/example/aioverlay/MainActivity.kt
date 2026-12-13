@@ -92,6 +92,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        try {
+            val v = packageManager.getPackageInfo(packageName, 0).versionName
+            findViewById<TextView>(R.id.subtitle).text = "ИИ-ассистент поверх приложений · v$v"
+        } catch (e: Exception) { }
         val settings = com.example.aioverlay.settings.SettingsRepository(this)
         bind(stOverlay, "Поверх окон", Settings.canDrawOverlays(this))
         bind(stScreen, "Запись экрана (видит экран)", CaptureResultHolder.isReady)

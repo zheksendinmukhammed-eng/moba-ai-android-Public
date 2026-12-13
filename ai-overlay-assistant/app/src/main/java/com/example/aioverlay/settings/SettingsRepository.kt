@@ -77,7 +77,7 @@ class SettingsRepository(context: Context) {
         const val URL_OPENROUTER = "https://openrouter.ai/api/v1"
         const val URL_OPENAI = "https://api.openai.com/v1"
 
-        val MODELS_GEMINI = listOf("gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash")
+        val MODELS_GEMINI = listOf("gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash")
         val MODELS_GROQ = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
         val MODELS_OPENAI = listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
 
