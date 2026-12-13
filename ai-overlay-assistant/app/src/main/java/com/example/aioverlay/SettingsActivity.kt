@@ -64,7 +64,8 @@ class SettingsActivity : Activity() {
                 settings.systemPrompt = systemPrompt.text.toString()
                 if (autoFixed) {
                     android.widget.Toast.makeText(
-                        this, "Определил провайдера по ключу — адрес и модели обновлены автоматически",
+                        this@SettingsActivity,
+                        "Определил провайдера по ключу — адрес и модели обновлены автоматически",
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
