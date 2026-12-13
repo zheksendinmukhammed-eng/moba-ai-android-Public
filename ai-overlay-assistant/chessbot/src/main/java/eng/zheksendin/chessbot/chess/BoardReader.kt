@@ -39,7 +39,6 @@ object BoardReader {
 
         val medLum = FloatArray(64)
         val spread = FloatArray(64)
-        val darkFrac = FloatArray(64)
 
         for (sq in 0 until 64) {
             val r = sq / 8
@@ -51,21 +50,16 @@ object BoardReader {
             var n = 0
             var mn = Float.MAX_VALUE
             var mx = -Float.MAX_VALUE
-            var dark = 0
             for (i in 0..6) {
                 for (j in 0..6) {
-                    val px = x0 + cellW * (0.18f + 0.64f * i / 6f)
-                    val py = y0 + cellH * (0.18f + 0.64f * j / 6f)
-                    val v = lumAt(px, py)
+                    val v = lumAt(x0 + cellW * (0.18f + 0.64f * i / 6f), y0 + cellH * (0.18f + 0.64f * j / 6f))
                     content[n++] = v
                     if (v < mn) mn = v
                     if (v > mx) mx = v
-                    if (v < 100f) dark++
                 }
             }
             medLum[sq] = median(content, n)
             spread[sq] = mx - mn
-            darkFrac[sq] = dark / n.toFloat()
         }
 
         var lightMed = 230f
@@ -91,34 +85,22 @@ object BoardReader {
 
         val occ = IntArray(64)
         for (sq in 0 until 64) {
-            occ[sq] = if (darkFrac[sq] >= 0.06f || spread[sq] >= 25f) {
-                if (medLum[sq] >= mid) 1 else -1
-            } else 0
-        }
-        return if (rect.flipped) flip(occ) else occ
-    }
-
-    private fun flip(occ: IntArray): IntArray {
-        val out = IntArray(64)
-        for (sq in 0 until 64) {
             val r = sq / 8
             val f = sq % 8
-            out[(7 - r) * 8 + (7 - f)] = occ[sq]
+            val x0 = left + f * cellW
+            val y0 = top + r * cellH
+            val piecePixels = ArrayList<Float>(49)
+            for (i in 0..6) {
+                for (j in 0..6) {
+                    val v = lumAt(x0 + cellW * (0.18f + 0.64f * i / 6f), y0 + cellH * (0.18f + 0.64f * j / 6f))
+                    if (Math.abs(v - lightMed) >= 12f && Math.abs(v - darkMed) >= 12f) {
+                        piecePixels.add(v)
+                    }
+                }
+            }
+            if (piecePixels.size >= 6) {
+                piecePixels.sort()
+                val pieceLum = piecePixels[piecePixels.size / 2]
+                occ[sq] = if (pieceLum >= mid) 1 else -1
+            }
         }
-        return out
-    }
-
-    private fun lumAt(bmp: Bitmap, xf: Float, yf: Float): Float {
-        val x = xf.toInt().coerceIn(0, bmp.width - 1)
-        val y = yf.toInt().coerceIn(0, bmp.height - 1)
-        val c = bmp.getPixel(x, y)
-        return 0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)
-    }
-
-    private fun median(values: FloatArray, n: Int): Float {
-        if (n <= 0) return 0f
-        val copy = values.copyOf(n)
-        copy.sort()
-        return if (n % 2 == 1) copy[n / 2] else (copy[n / 2 - 1] + copy[n / 2]) / 2f
-    }
-}
