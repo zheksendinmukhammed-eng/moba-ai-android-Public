@@ -2,13 +2,16 @@ package eng.zheksendin.chessbot.chess
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import kotlin.math.max
-import kotlin.math.sqrt
 
 /**
  * Читает занятость клеток (0 пусто / 1 белая / -1 чёрная) со скриншота.
  * rect — нормализованные (0..1) границы доски на экране.
  * Ядро отделено от Bitmap, чтобы гонять в JVM-тестах.
+ *
+ * Принцип: у каждой клетки берём сэмплы центральной зоны. Пиксели фигуры —
+ * те, что не совпадают с цветами двух пустых квадратов доски (они вычисляются
+ * из самой доски). Фигура есть, если таких пикселей достаточно; цвет фигуры —
+ * по их медиане. Работает на любой доске: chess.com, lichess, свои.
  */
 object BoardReader {
 
@@ -104,3 +107,30 @@ object BoardReader {
                 occ[sq] = if (pieceLum >= mid) 1 else -1
             }
         }
+        return if (rect.flipped) flip(occ) else occ
+    }
+
+    private fun flip(occ: IntArray): IntArray {
+        val out = IntArray(64)
+        for (sq in 0 until 64) {
+            val r = sq / 8
+            val f = sq % 8
+            out[(7 - r) * 8 + (7 - f)] = occ[sq]
+        }
+        return out
+    }
+
+    private fun lumAt(bmp: Bitmap, xf: Float, yf: Float): Float {
+        val x = xf.toInt().coerceIn(0, bmp.width - 1)
+        val y = yf.toInt().coerceIn(0, bmp.height - 1)
+        val c = bmp.getPixel(x, y)
+        return 0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)
+    }
+
+    private fun median(values: FloatArray, n: Int): Float {
+        if (n <= 0) return 0f
+        val copy = values.copyOf(n)
+        copy.sort()
+        return if (n % 2 == 1) copy[n / 2] else (copy[n / 2 - 1] + copy[n / 2]) / 2f
+    }
+}
