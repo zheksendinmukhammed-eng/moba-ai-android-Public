@@ -99,7 +99,7 @@ class ChessEngineTest {
         val inferred = reference.inferMove(before, after)
         assertNotNull(inferred)
         assertEquals(36, inferred!!.from)
-        assertEquals(35, inferred.to)
+        assertEquals(27, inferred.to)
     }
 
     @Test
@@ -114,7 +114,7 @@ class ChessEngineTest {
         e.make(ChessEngine.Move(61, 44))
         e.make(ChessEngine.Move(5, 27))
         val before = e.occupancy()
-        e.make(ChessEngine.Move(60, 62)) // O-O
+        e.make(ChessEngine.Move(60, 62, isCastle = true)) // O-O
         val after = e.occupancy()
         val reference = ChessEngine()
         reference.reset()
