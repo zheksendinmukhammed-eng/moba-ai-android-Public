@@ -204,6 +204,7 @@ class FloatingOverlayService : Service() {
         return AgentSession(
             settings,
             executor,
+            com.example.aioverlay.ai.ExperienceStore(this),
             onAssistantText = { addBubble("ИИ", it) },
             onError = { addBubble("Ошибка", it) },
             onThinking = { thinking -> status.text = if (thinking) "Думаю…" else "" }
