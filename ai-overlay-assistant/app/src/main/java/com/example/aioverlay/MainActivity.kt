@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
     private fun mark(ok: Boolean): String = if (ok) "✓" else "✗"
 
     private fun bind(view: TextView, label: String, ok: Boolean) {
-        view.text = "$mark(ok)  $label"
+        view.text = "${mark(ok)}  $label"
         view.setTextColor(if (ok) Color.parseColor("#4CAF50") else Color.parseColor("#E57373"))
     }
 
