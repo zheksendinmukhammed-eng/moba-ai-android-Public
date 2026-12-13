@@ -11,8 +11,8 @@ android {
         applicationId = "eng.zheksendin.aioverlay"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.6.4"
+        versionCode = 24
+        versionName = "0.6.5"
     }
 
     signingConfigs {

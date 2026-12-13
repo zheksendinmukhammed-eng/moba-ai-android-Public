@@ -23,12 +23,15 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
     /** Sends the conversation; returns null when no model could answer. */
     fun chat(messages: JSONArray, tools: JSONArray): Result? {
         lastError = null
-        var model = settings.currentModel() ?: run {
+        val models = settings.effectiveModels()
+        if (models.isEmpty()) {
             lastError = "список моделей пуст — заполните его в настройках"
             return null
         }
+        val startIdx = models.indexOf(settings.currentModel()).coerceAtLeast(0)
         var last = "нет ответа от сервера"
-        for (attempt in 0 until settings.effectiveModels().size) {
+        for (i in 0 until models.size) {
+            val model = models[(startIdx + i) % models.size]
             var tries = 0
             while (tries < 2) {
                 val response = callOnce(model, messages, tools)
@@ -46,7 +49,6 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
                 }
                 break
             }
-            model = settings.advanceModel() ?: break
         }
         lastError = last
         return null

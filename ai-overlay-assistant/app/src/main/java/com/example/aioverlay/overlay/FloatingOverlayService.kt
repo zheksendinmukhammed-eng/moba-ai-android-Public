@@ -68,7 +68,11 @@ class FloatingOverlayService : Service() {
             } else {
                 startForeground(NOTIF_ID, notification)
             }
-            capture.start(CaptureResultHolder.resultCode, CaptureResultHolder.data!!)
+            try {
+                capture.start(CaptureResultHolder.resultCode, CaptureResultHolder.data!!)
+            } catch (e: Exception) {
+                android.util.Log.e("AiOverlay", "capture start failed", e)
+            }
         } else {
             startForeground(NOTIF_ID, notification)
         }

@@ -117,7 +117,11 @@ class AgentSession(
                         return@launch
                     }
                     val msg = result.assistantMessage
-                    messages.put(JSONObject().put("role", "assistant").put("content", msg.optString("content", "")))
+                    val assistantMsg = JSONObject()
+                        .put("role", "assistant")
+                        .put("content", msg.optString("content", ""))
+                    msg.optJSONArray("tool_calls")?.let { assistantMsg.put("tool_calls", it) }
+                    messages.put(assistantMsg)
 
                     val toolCalls = msg.optJSONArray("tool_calls")
                     if (toolCalls == null || toolCalls.length() == 0) {
@@ -147,6 +151,9 @@ class AgentSession(
                 if (executedCalls.length() > 0) {
                     experience.remember(normalizedCommand, executedCalls, foregroundPackage())
                     onAssistantText("Запомнил, как это делается — в следующий раз выполню мгновенно и офлайн.")
+                }
+                while (messages.length() > 41) {
+                    messages.remove(1)
                 }
             } catch (e: Exception) {
                 onError("Ошибка: ${e.message ?: e.javaClass.simpleName}")
