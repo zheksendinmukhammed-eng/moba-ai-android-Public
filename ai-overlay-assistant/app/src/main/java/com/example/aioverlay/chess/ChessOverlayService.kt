@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import com.example.aioverlay.CaptureResultHolder
 import com.example.aioverlay.MainActivity
@@ -36,6 +37,7 @@ import com.example.aioverlay.screen.ScreenControlService
  * Два режима: своя доска против движка и «снайпер» — бот играет в любом
  * шахматном приложении: читает доску с экрана и сам тапает ответ.
  * Всё офлайн: движок внутри, без API и интернета.
+ * Калибровка — ползунками в самой панели; сетка-превью сквозная для касаний.
  */
 class ChessOverlayService : Service() {
 
@@ -49,8 +51,9 @@ class ChessOverlayService : Service() {
     private lateinit var btnStep: Button
     private lateinit var btnBack: Button
     private lateinit var btnSniper: Button
+    private lateinit var calibRows: LinearLayout
     private var panelParams: WindowManager.LayoutParams? = null
-    private var calibrationView: CalibrationView? = null
+    private var previewView: PreviewGridView? = null
 
     private var capture = ScreenCaptureManager(this)
     private var captureStarted = false
@@ -64,6 +67,11 @@ class ChessOverlayService : Service() {
     private var engineStarted = false
     private var autoMove = true
     private var boardRect: BoardReader.BoardRect? = null
+
+    private var calibLeft = 0.06f
+    private var calibTop = 0.28f
+    private var calibRight = 0.94f
+    private var calibBottom = 0.96f
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -156,7 +164,10 @@ class ChessOverlayService : Service() {
             setTextColor(Color.parseColor("#E57373"))
             textSize = 17f
             setPadding(dp(14), dp(2), dp(6), dp(2))
-            setOnClickListener { stopSelf() }
+            setOnClickListener {
+                exitCalibration()
+                stopSelf()
+            }
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -182,16 +193,57 @@ class ChessOverlayService : Service() {
         }
         root.addView(status)
 
+        calibRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        calibRows.addView(seekRow("Левый край", calibLeft) { v ->
+            calibLeft = (v / 100f).coerceIn(0f, calibRight - 0.2f)
+            refreshPreview()
+        })
+        calibRows.addView(seekRow("Верх", calibTop) { v ->
+            calibTop = (v / 100f).coerceIn(0f, calibBottom - 0.2f)
+            refreshPreview()
+        })
+        calibRows.addView(seekRow("Правый край", calibRight) { v ->
+            calibRight = (v / 100f).coerceIn(calibLeft + 0.2f, 1f)
+            refreshPreview()
+        })
+        calibRows.addView(seekRow("Низ", calibBottom) { v ->
+            calibBottom = (v / 100f).coerceIn(calibTop + 0.2f, 1f)
+            refreshPreview()
+        })
+        val calibBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        calibBtnRow.addView(
+            makeButton("✓ Готово", "#2E7D32") { finishCalibration(true) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+        )
+        calibBtnRow.addView(
+            makeButton("✕ Отмена", "#1E242E") { finishCalibration(false) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        calibRows.addView(
+            calibBtnRow,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(6) }
+        )
+        root.addView(
+            calibRows,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(4) }
+        )
+
         btnBot = makeButton(botLabel(), "#1E242E") {
             botSide = when (botSide) { 0 -> -1; -1 -> 1; else -> 0 }
             btnBot.text = botLabel()
             gameOver = false
-            updateStatus(currentStatus())
-            if (!sniperMode) maybeBotMoves() else maybeSniperReply()
+            if (!sniperMode) {
+                updateStatus(currentStatus())
+                maybeBotMoves()
+            }
         }
         val btnHint = makeButton("Совет", "#2979FF") { showHint() }
-        val row1 = horizontalRow(btnBot, btnHint)
-        root.addView(row1, rowParams())
+        root.addView(horizontalRow(btnBot, btnHint), rowParams())
 
         val btnNew = makeButton("Новая игра", "#1E242E") { newGame() }
         val btnFlip = makeButton("⟳ Повернуть", "#1E242E") {
@@ -200,7 +252,7 @@ class ChessOverlayService : Service() {
         }
         root.addView(horizontalRow(btnNew, btnFlip), rowParams())
 
-        btnCalibrate = makeButton("📐 Калибровка доски", "#1E242E") { startCalibration() }
+        btnCalibrate = makeButton("📐 Калибровка доски", "#1E242E") { toggleCalibration() }
         btnAuto = makeButton(autoLabel(), "#1E242E") {
             autoMove = !autoMove
             btnAuto.text = autoLabel()
@@ -251,6 +303,31 @@ class ChessOverlayService : Service() {
         }
     }
 
+    private fun seekRow(label: String, initial: Float, onChange: (Int) -> Unit): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val text = TextView(this).apply {
+            text = "$label: ${(initial * 100).toInt()}%"
+            setTextColor(Color.parseColor("#8A93A5"))
+            textSize = 11f
+        }
+        val seek = SeekBar(this).apply {
+            max = 100
+            progress = (initial * 100).toInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    onChange(value)
+                    text.text = "$label: $value%"
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+        row.addView(text)
+        row.addView(seek)
+        return row
+    }
+
     private fun horizontalRow(a: Button, b: Button): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -272,6 +349,118 @@ class ChessOverlayService : Service() {
 
     private fun autoLabel(): String = if (autoMove) "Авто-ход: ВКЛ" else "Авто-ход: ВЫКЛ"
 
+    // ---------- Калибровка: ползунки в панели + сквозная сетка ----------
+
+    private fun toggleCalibration() {
+        if (previewView?.parent != null) {
+            finishCalibration(false)
+        } else {
+            enterCalibration()
+        }
+    }
+
+    private fun enterCalibration() {
+        if (!CaptureResultHolder.isReady) {
+            updateStatus("✗ Сначала дай запись экрана в приложении (шаг 2), затем калибровка")
+            return
+        }
+        ensureCapture()
+        val saved = boardRect
+        if (saved != null) {
+            calibLeft = saved.leftF
+            calibTop = saved.topF
+            calibRight = saved.rightF
+            calibBottom = saved.bottomF
+        }
+        if (previewView?.parent == null) {
+            val view = PreviewGridView(this).apply {
+                rectGetter = {
+                    BoardReader.BoardRect(calibLeft, calibTop, calibRight, calibBottom, boardView.flipped)
+                }
+            }
+            previewView = view
+            val params = WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            )
+            try {
+                wm.addView(view, params)
+            } catch (e: Exception) {
+                android.util.Log.e("ChessBot", "preview add failed", e)
+                previewView = null
+            }
+        }
+        calibRows.visibility = View.VISIBLE
+        updateStatus("Двигай ползунки: сетка должна лечь ровно на 64 клетки доски. Затем «✓ Готово».")
+    }
+
+    private fun refreshPreview() {
+        try {
+            previewView?.invalidate()
+        } catch (e: Exception) { }
+    }
+
+    private fun finishCalibration(save: Boolean) {
+        if (save) {
+            val prefs = getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putFloat("left", calibLeft)
+                .putFloat("top", calibTop)
+                .putFloat("right", calibRight)
+                .putFloat("bottom", calibBottom)
+                .putBoolean("flipped", boardView.flipped)
+                .apply()
+            boardRect = BoardReader.BoardRect(
+                calibLeft, calibTop, calibRight, calibBottom, boardView.flipped
+            )
+        }
+        exitCalibration()
+        updateStatus(
+            if (save) "Доска откалибрована ✓. Начни партию в приложении и жми «▶ Соперник сходил»."
+            else "Калибровка отменена."
+        )
+    }
+
+    private fun exitCalibration() {
+        val view = previewView
+        previewView = null
+        try {
+            if (view != null && view.parent != null) wm.removeView(view)
+        } catch (e: Exception) { }
+        if (::calibRows.isInitialized) calibRows.visibility = View.GONE
+    }
+
+    private fun loadSavedRect() {
+        val prefs = getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
+        if (prefs.contains("left")) {
+            boardRect = BoardReader.BoardRect(
+                prefs.getFloat("left", 0.06f),
+                prefs.getFloat("top", 0.28f),
+                prefs.getFloat("right", 0.94f),
+                prefs.getFloat("bottom", 0.96f),
+                prefs.getBoolean("flipped", false)
+            )
+        }
+    }
+
+    private fun ensureCapture() {
+        if (captureStarted) return
+        if (!CaptureResultHolder.isReady) return
+        captureStarted = true
+        try {
+            capture.start(CaptureResultHolder.resultCode, CaptureResultHolder.data!!)
+        } catch (e: Exception) {
+            android.util.Log.e("ChessBot", "capture start failed", e)
+            captureStarted = false
+            updateStatus("✗ Запись экрана не началась — дай разрешение заново (шаг 2)")
+        }
+    }
+
     // ---------- Режим «снайпер»: игра в другом приложении ----------
 
     private fun enterSniper() {
@@ -291,14 +480,14 @@ class ChessOverlayService : Service() {
         val saved = boardRect
         updateStatus(
             if (saved == null)
-                "1) Зайди в шахматное приложение и начни партию\n2) Жми «Калибровка» и растяни рамку по доске\n3) После каждого хода соперника жми «▶ Соперник сходил»"
+                "1) Жми «📐 Калибровка», подгони сетку под доску, «✓ Готово»\n2) Начни партию в шахматном приложении\n3) После каждого хода соперника жми «▶»"
             else
-                "Калибровка сохранена ✓. Зайди в шахматное приложение, начни партию и жми «▶ Соперник сходил» после каждого хода соперника."
+                "Калибровка сохранена ✓. Начни партию в шахматном приложении и жми «▶ Соперник сходил» после каждого хода соперника."
         )
     }
 
     private fun exitSniper() {
-        removeCalibration()
+        exitCalibration()
         sniperMode = false
         engineStarted = false
         engine.reset()
@@ -309,92 +498,6 @@ class ChessOverlayService : Service() {
         boardView.invalidate()
         setSniperVisibility(false)
         updateStatus("Ход белых. Тапни фигуру, затем клетку.")
-    }
-
-    private fun loadSavedRect() {
-        val prefs = getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains("left")) {
-            boardRect = BoardReader.BoardRect(
-                prefs.getFloat("left", 0.06f),
-                prefs.getFloat("top", 0.28f),
-                prefs.getFloat("right", 0.94f),
-                prefs.getFloat("bottom", 0.96f),
-                prefs.getBoolean("flipped", false)
-            )
-        }
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun startCalibration() {
-        if (!CaptureResultHolder.isReady) {
-            updateStatus("✗ Сначала дай запись экрана в приложении (шаг 2), затем калибровка")
-            return
-        }
-        ensureCapture()
-        if (calibrationView?.parent != null) return
-        val saved = boardRect
-        val view = CalibrationView(this).apply {
-            if (saved != null) {
-                leftF = saved.leftF
-                topF = saved.topF
-                rightF = saved.rightF
-                bottomF = saved.bottomF
-            }
-            onDone = {
-                saveRectFrom(this)
-                removeCalibration()
-                updateStatus("Доска откалибрована ✓. Начни партию в приложении и жми «▶ Соперник сходил».")
-            }
-        }
-        calibrationView = view
-        val params = WindowManager.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        )
-        try {
-            wm.addView(view, params)
-        } catch (e: Exception) {
-            android.util.Log.e("ChessBot", "calibration add failed", e)
-            calibrationView = null
-        }
-    }
-
-    private fun saveRectFrom(view: CalibrationView) {
-        val prefs = getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-        prefs.edit()
-            .putFloat("left", view.leftF)
-            .putFloat("top", view.topF)
-            .putFloat("right", view.rightF)
-            .putFloat("bottom", view.bottomF)
-            .putBoolean("flipped", boardView.flipped)
-            .apply()
-        boardRect = BoardReader.BoardRect(
-            view.leftF, view.topF, view.rightF, view.bottomF, boardView.flipped
-        )
-    }
-
-    private fun removeCalibration() {
-        val view = calibrationView ?: return
-        try {
-            if (view.parent != null) wm.removeView(view)
-        } catch (e: Exception) { }
-        calibrationView = null
-    }
-
-    private fun ensureCapture() {
-        if (captureStarted) return
-        if (!CaptureResultHolder.isReady) return
-        captureStarted = true
-        try {
-            capture.start(CaptureResultHolder.resultCode, CaptureResultHolder.data!!)
-        } catch (e: Exception) {
-            android.util.Log.e("ChessBot", "capture start failed", e)
-            captureStarted = false
-            updateStatus("✗ Запись экрана не началась — дай разрешение заново (шаг 2)")
-        }
     }
 
     private fun onSniperStep() {
@@ -416,14 +519,16 @@ class ChessOverlayService : Service() {
     private fun onOccupancyRead(occ: IntArray?) {
         thinking = false
         if (occ == null) {
-            updateStatus("✗ Доска не читается — проверь калибровку (рамка ровно по доске) и запись экрана")
+            updateStatus("✗ Доска не читается — проверь калибровку (сетка ровно по доске) и запись экрана")
             return
         }
         if (!engineStarted) {
             if (occ.contentEquals(engine.occupancy())) {
                 engineStarted = true
-                updateStatus("Позиция прочитана ✓. " +
-                    if (botSide == 1) "Играю за белых…" else "Сходи (или пусть сойдёт соперник), затем «▶».")
+                updateStatus(
+                    "Позиция прочитана ✓. " +
+                        if (botSide == 1) "Играю за белых…" else "Сходи (или пусть сойдёт соперник), затем «▶»."
+                )
                 maybeSniperReply()
             } else {
                 updateStatus("✗ Экран не совпадает с началом партии. Начни новую партию с начальной расстановки и нажми ▶")
@@ -677,7 +782,7 @@ class ChessOverlayService : Service() {
     }
 
     override fun onDestroy() {
-        removeCalibration()
+        exitCalibration()
         capture.stop()
         if (::boardView.isInitialized && boardView.parent != null) {
             wm.removeView(boardView.rootView)

@@ -8,6 +8,7 @@ import kotlin.math.sqrt
 /**
  * Читает занятость клеток (0 пусто / 1 белая / -1 чёрная) со скриншота.
  * rect — нормализованные (0..1) границы доски на экране.
+ * Ядро отделено от Bitmap, чтобы гонять в JVM-тестах.
  */
 object BoardReader {
 
@@ -17,9 +18,15 @@ object BoardReader {
         val flipped: Boolean
     )
 
-    fun readOccupancy(screen: Bitmap, rect: BoardRect): IntArray? {
-        val w = screen.width
-        val h = screen.height
+    fun readOccupancy(screen: Bitmap, rect: BoardRect): IntArray? =
+        readFromLuminance({ xf, yf -> lumAt(screen, xf, yf) }, screen.width, screen.height, rect)
+
+    /** Ядро: получает функцию яркости экрана в произвольной точке (0..w, 0..h). */
+    fun readFromLuminance(
+        lumAt: (Float, Float) -> Float,
+        w: Int, h: Int,
+        rect: BoardRect
+    ): IntArray? {
         val left = (rect.leftF * w).toInt().coerceIn(0, w - 2)
         val top = (rect.topF * h).toInt().coerceIn(0, h - 2)
         val right = (rect.rightF * w).toInt().coerceIn(left + 1, w)
@@ -44,10 +51,10 @@ object BoardReader {
             var ringN = 0
             for (i in 0..3) {
                 val t = 0.06f + 0.2933f * i
-                ring[ringN++] = lumAt(screen, x0 + cellW * t, y0 + cellH * 0.05f)
-                ring[ringN++] = lumAt(screen, x0 + cellW * t, y0 + cellH * 0.95f)
-                ring[ringN++] = lumAt(screen, x0 + cellW * 0.05f, y0 + cellH * t)
-                ring[ringN++] = lumAt(screen, x0 + cellW * 0.95f, y0 + cellH * t)
+                ring[ringN++] = lumAt(x0 + cellW * t, y0 + cellH * 0.05f)
+                ring[ringN++] = lumAt(x0 + cellW * t, y0 + cellH * 0.95f)
+                ring[ringN++] = lumAt(x0 + cellW * 0.05f, y0 + cellH * t)
+                ring[ringN++] = lumAt(x0 + cellW * 0.95f, y0 + cellH * t)
             }
             bgLum[sq] = median(ring, ringN)
 
@@ -57,7 +64,7 @@ object BoardReader {
                 for (j in 0..8) {
                     val px = x0 + cellW * (0.28f + 0.44f * i / 8f)
                     val py = y0 + cellH * (0.28f + 0.44f * j / 8f)
-                    content[n++] = lumAt(screen, px, py)
+                    content[n++] = lumAt(px, py)
                 }
             }
             medianLum[sq] = median(content, n)
