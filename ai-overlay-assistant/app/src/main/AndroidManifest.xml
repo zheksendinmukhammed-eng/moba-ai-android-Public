@@ -44,6 +44,15 @@
             android:exported="false" />
 
         <service
+            android:name=".chess.ChessOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Офлайн шахматный движок в плавающем окне" />
+        </service>
+
+        <service
             android:name=".game.GameAssistantService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|specialUse">

@@ -76,6 +76,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnGame).setOnClickListener {
             startActivity(Intent(this, com.example.aioverlay.game.GameModeActivity::class.java))
         }
+        findViewById<MaterialButton>(R.id.btnChess).setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                toast("Сначала шаг 1: разрешение «поверх окон»")
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            } else {
+                startForegroundService(
+                    Intent(this, com.example.aioverlay.chess.ChessOverlayService::class.java)
+                )
+                toast("Шахматный бот запущен — работаю без интернета и API")
+            }
+        }
         findViewById<MaterialButton>(R.id.btnHelp).setOnClickListener { showHelp() }
     }
 

@@ -116,6 +116,16 @@
             android:textColor="#FFFFFF" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnChess"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="#2962FF"
+            android:text="♛ Шахматный бот — движок внутри, без API"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnGame"
             android:layout_width="match_parent"
             android:layout_height="56dp"
