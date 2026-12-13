@@ -76,10 +76,10 @@ class BotService : Service() {
     private val historyMoves = ArrayList<ChessEngine.Move>()
     private val bookMem = HashMap<String, IntArray>()
 
-    private var calibLeft = 0.06f
-    private var calibTop = 0.28f
-    private var calibRight = 0.94f
-    private var calibBottom = 0.96f
+    private var calibLeft = 0f
+    private var calibTop = 0.27f
+    private var calibRight = 1f
+    private var calibBottom = 0.8325f
 
     private val handler = Handler(Looper.getMainLooper())
     private val watcher = Runnable { tick() }
@@ -166,7 +166,7 @@ class BotService : Service() {
         Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            textSize = 11f
+            textSize = 10f
             background = buttonBackground(bg)
             setOnClickListener { onClick() }
         }
@@ -182,7 +182,7 @@ class BotService : Service() {
         val title = TextView(this).apply {
             text = "♛ Бот"
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
         }
         val reset = TextView(this).apply {
@@ -212,7 +212,7 @@ class BotService : Service() {
 
         status = TextView(this).apply {
             setTextColor(Color.parseColor("#DDE3EE"))
-            textSize = 12f
+            textSize = 11f
             setPadding(dp(4), dp(6), dp(4), dp(2))
         }
         root.addView(status)
@@ -222,7 +222,7 @@ class BotService : Service() {
         }
         root.addView(
             diagView,
-            LinearLayout.LayoutParams(dp(100), dp(100)).apply {
+            LinearLayout.LayoutParams(dp(84), dp(84)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = dp(4)
             }
@@ -231,7 +231,7 @@ class BotService : Service() {
         readCounter = TextView(this).apply {
             text = "Доска: —"
             setTextColor(Color.parseColor("#8A93A5"))
-            textSize = 11f
+            textSize = 10f
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), 0)
         }
@@ -262,17 +262,22 @@ class BotService : Service() {
             boardViewFlip()
         }
         calibRows.addView(
-            btnFlip,
+            makeButton("🎯 Авто-доска", "#2979FF") { autoDetectBoard() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(4) }
+        )
+        calibRows.addView(
+            makeButton("✓ Доска настроена", "#2E7D32") { finishCalibration(true) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(4) }
         )
         val calibBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         calibBtnRow.addView(
-            makeButton("✓ Доска настроена", "#2E7D32") { finishCalibration(true) },
+            makeButton("✕ Отмена", "#1E242E") { finishCalibration(false) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
         )
         calibBtnRow.addView(
-            makeButton("✕ Отмена", "#1E242E") { finishCalibration(false) },
+            btnFlip,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         calibRows.addView(
@@ -287,7 +292,7 @@ class BotService : Service() {
         )
 
         panelParams = WindowManager.LayoutParams(
-            dp(200),
+            dp(176),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -585,6 +590,119 @@ class BotService : Service() {
             captureStarted = false
             updateStatus("✗ Запись экрана не началась — разреши заново (шаг ②)")
         }
+    }
+
+    /**
+     * Автоопределение доски: ищет на скриншоте самый большой квадратный
+     * блоб из двух цветов (светлые и тёмные клетки шахматной доски).
+     */
+    private fun autoDetectBoard() {
+        updateStatus("Ищу доску на экране…")
+        ensureCapture()
+        if (!captureStarted) {
+            updateStatus("✗ Сначала запись экрана (шаг ②)")
+            return
+        }
+        Thread {
+            var ok = false
+            try {
+                val bmp = capture.capture()
+                if (bmp != null) {
+                    val sw = 200
+                    val sh = Math.max(1, (bmp.height.toDouble() / bmp.width * sw).toInt())
+                    val lum = FloatArray(sw * sh)
+                    for (y in 0 until sh) {
+                        for (x in 0 until sw) {
+                            val px = bmp.getPixel(x * bmp.width / sw, y * bmp.height / sh)
+                            lum[y * sw + x] =
+                                0.299f * android.graphics.Color.red(px) +
+                                    0.587f * android.graphics.Color.green(px) +
+                                    0.114f * android.graphics.Color.blue(px)
+                        }
+                    }
+                    val hist = IntArray(32)
+                    for (v in lum) hist[(v.toInt() / 8).coerceIn(0, 31)]++
+                    var bin1 = -1
+                    var n1 = -1
+                    for (i in 0 until 32) if (hist[i] > n1) { n1 = hist[i]; bin1 = i }
+                    var bin2 = -1
+                    var n2 = -1
+                    for (i in 0 until 32) {
+                        if (Math.abs(i - bin1) <= 2) continue
+                        if (hist[i] > n2) { n2 = hist[i]; bin2 = i }
+                    }
+                    val c1 = bin1 * 8f + 4f
+                    val c2 = bin2 * 8f + 4f
+                    if (bin2 < 0 || Math.abs(c1 - c2) < 24f || n2 < lum.size / 20) {
+                        ok = false
+                    } else {
+                        val mask = BooleanArray(sw * sh)
+                        for (i in lum.indices) {
+                            mask[i] = Math.abs(lum[i] - c1) < 15f || Math.abs(lum[i] - c2) < 15f
+                        }
+                        val comp = IntArray(sw * sh) { -1 }
+                        val queue = IntArray(sw * sh)
+                        var bestSize = 0
+                        var minx = 0; var maxx = 0; var miny = 0; var maxy = 0
+                        var id = 0
+                        for (start in 0 until sw * sh) {
+                            if (!mask[start] || comp[start] >= 0) continue
+                            var head = 0
+                            var tail = 0
+                            queue[tail++] = start
+                            comp[start] = id
+                            var size = 0
+                            var bx1 = sw; var bx2 = -1; var by1 = sh; var by2 = -1
+                            while (head < tail) {
+                                val p = queue[head++]
+                                size++
+                                val x = p % sw
+                                val y = p / sw
+                                if (x < bx1) bx1 = x
+                                if (x > bx2) bx2 = x
+                                if (y < by1) by1 = y
+                                if (y > by2) by2 = y
+                                if (x > 0 && mask[p - 1] && comp[p - 1] < 0) { comp[p - 1] = id; queue[tail++] = p - 1 }
+                                if (x < sw - 1 && mask[p + 1] && comp[p + 1] < 0) { comp[p + 1] = id; queue[tail++] = p + 1 }
+                                if (y > 0 && mask[p - sw] && comp[p - sw] < 0) { comp[p - sw] = id; queue[tail++] = p - sw }
+                                if (y < sh - 1 && mask[p + sw] && comp[p + sw] < 0) { comp[p + sw] = id; queue[tail++] = p + sw }
+                            }
+                            id++
+                            if (size > bestSize) {
+                                bestSize = size
+                                minx = bx1; maxx = bx2; miny = by1; maxy = by2
+                            }
+                        }
+                        val bw = maxx - minx + 1
+                        val bh = maxy - miny + 1
+                        val squareOk = Math.abs(bw - bh) <= 0.2f * Math.max(bw, bh)
+                        val bigOk = bw >= sw * 0.35f && bh >= sh * 0.15f
+                        val fillOk = bestSize >= 0.45f * bw * bh
+                        if (squareOk && bigOk && fillOk) {
+                            calibLeft = (minx / sw.toFloat()).coerceIn(0f, 1f)
+                            calibRight = ((maxx + 1) / sw.toFloat()).coerceIn(calibLeft + 0.2f, 1f)
+                            calibTop = (miny / sh.toFloat()).coerceIn(0f, 1f)
+                            calibBottom = ((maxy + 1) / sh.toFloat()).coerceIn(calibTop + 0.2f, 1f)
+                            ok = true
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("ChessBot", "auto detect failed", e)
+            }
+            val found = ok
+            handler.post {
+                refreshPreview()
+                if (found) {
+                    updateStatus(
+                        "Доска найдена ✓ (сетка поставлена автоматически). " +
+                            "Поправь пальцем если надо, затем «✓ Доска настроена»."
+                    )
+                } else {
+                    updateStatus("Не нашёл доску — натяни сетку пальцем и жми «✓ Доска настроена»")
+                }
+            }
+        }.start()
     }
 
     // ---------- ИИ ----------
