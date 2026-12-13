@@ -75,6 +75,46 @@ class ChessEngine {
         if (p > 0) 1 else if (p < 0) -1 else 0
     }
 
+    /** Загрузка позиции из FEN-строки. */
+    fun loadFEN(fen: String) {
+        java.util.Arrays.fill(board, 0)
+        val parts = fen.trim().split(Regex("\\s+"))
+        val rows = parts[0].split("/")
+        for (r in rows.indices) {
+            var f = 0
+            for (ch in rows[r]) {
+                if (ch in '1'..'8') {
+                    f += ch - '0'
+                    continue
+                }
+                val type = when (ch.lowercaseChar()) {
+                    'p' -> PAWN
+                    'n' -> KNIGHT
+                    'b' -> BISHOP
+                    'r' -> ROOK
+                    'q' -> QUEEN
+                    else -> KING
+                }
+                board[r * 8 + f] = if (ch.isUpperCase()) type else -type
+                f++
+            }
+        }
+        whiteToMove = parts[1] != "b"
+        castling = 0
+        if (parts.size > 2 && parts[2] != "-") {
+            if ('K' in parts[2]) castling = castling or 1
+            if ('Q' in parts[2]) castling = castling or 2
+            if ('k' in parts[2]) castling = castling or 4
+            if ('q' in parts[2]) castling = castling or 8
+        }
+        ep = -1
+        if (parts.size > 3 && parts[3] != "-") {
+            val file = parts[3][0] - 'a'
+            val rank = parts[3][1] - '0'
+            ep = (8 - rank) * 8 + file
+        }
+    }
+
     fun isWhitePiece(p: Int): Boolean = p > 0
 
     /** Копия позиции для поиска в отдельном потоке. */
