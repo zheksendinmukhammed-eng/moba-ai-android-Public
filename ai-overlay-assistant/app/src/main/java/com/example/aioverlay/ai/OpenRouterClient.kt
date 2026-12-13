@@ -28,15 +28,24 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
             return null
         }
         var last = "нет ответа от сервера"
-        for (attempt in 0 until settings.models.size) {
-            val response = callOnce(model, messages, tools)
-            if (response.code == 200) {
-                val body = JSONObject(response.body)
-                val choice = body.getJSONArray("choices").getJSONObject(0)
-                return Result(choice.getJSONObject("message"), model)
+        for (attempt in 0 until settings.effectiveModels().size) {
+            var tries = 0
+            while (tries < 2) {
+                val response = callOnce(model, messages, tools)
+                if (response.code == 200) {
+                    val body = JSONObject(response.body)
+                    val choice = body.getJSONArray("choices").getJSONObject(0)
+                    return Result(choice.getJSONObject("message"), model)
+                }
+                last = describeError(response, model)
+                if (response.code == 401 || response.code == 403 || response.code == -1) return null
+                if (response.code == 429 && tries == 0) {
+                    tries++
+                    try { Thread.sleep(4000) } catch (e: InterruptedException) { }
+                    continue
+                }
+                break
             }
-            last = describeError(response, model)
-            if (response.code == 401 || response.code == 403 || response.code == -1) return null
             model = settings.advanceModel() ?: break
         }
         lastError = last
@@ -59,9 +68,11 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
             response.code == 429 -> when {
                 response.body.contains("insufficient_quota", true) ||
                     response.body.contains("exceeded your current quota", true) ->
-                    "у ключа закончилась квота (429): у OpenAI бесплатного API нет — пополните баланс на platform.openai.com или возьмите бесплатный ключ Gemini (AIza…) / Groq (gsk_…)"
+                    "у ключа закончилась квота (429): у OpenAI бесплатного API нет — пополните баланс на platform.openai.com или возьмите бесплатный ключ Groq (gsk_…)"
+                response.body.contains("exhausted", true) || response.body.contains("Resource has been", true) ->
+                    "бесплатная квота Gemini перегружена (429) — это ограничение Google на бесплатном тарифе, не ошибка приложения. Подождите минуту и повторите, либо возьмите ключ Groq (gsk_…) за 30 секунд на console.groq.com/keys — приложение настроит его само"
                 response.body.contains("free-models-per-day", true) ->
-                    "дневной лимит бесплатных моделей OpenRouter исчерпан (429) — повторите завтра или возьмите бесплатный ключ Gemini (AIza…)"
+                    "дневной лимит бесплатных моделей OpenRouter исчерпан (429) — повторите завтра или возьмите бесплатный ключ Groq (gsk_…)"
                 else ->
                     "лимит запросов (429) — подождите минуту или смените модель/провайдера"
             }
