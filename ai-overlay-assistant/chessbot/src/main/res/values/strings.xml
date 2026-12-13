@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_label">Chess Bot — тапы</string>
+    <string name="accessibility_description">Бот сам делает ходы в шахматах: тапает фигуры на экране</string>
+</resources>

@@ -47,3 +47,17 @@ jobs:
           path: |
             ai-overlay-assistant/app/build/outputs/apk/release/*.apk
             ai-overlay-assistant/app/build/outputs/apk/debug/*.apk
+      - name: Тесты Chess Bot
+        run: gradle --no-daemon :chessbot:testDebugUnitTest
+      - name: Сборка Chess Bot APK (подписанный)
+        run: gradle --no-daemon :chessbot:assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
+      - name: Загрузка артефакта Chess Bot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessBot-APK-release-signed
+          path: ai-overlay-assistant/chessbot/build/outputs/apk/release/*.apk
