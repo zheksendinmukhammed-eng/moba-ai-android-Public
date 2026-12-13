@@ -83,13 +83,45 @@ object BoardReader {
         sorted.sort()
         val threshold = max(6f, (sorted[31] + sorted[32]) / 2f)
 
+        val occupied = BooleanArray(64)
+        for (sq in 0 until 64) {
+            occupied[sq] = contrast[sq] >= threshold ||
+                kotlin.math.abs(medianLum[sq] - bgLum[sq]) >= 14f
+        }
+
+        var globalMid = Float.NaN
+        val emptyBg = FloatArray(64)
+        var emptyN = 0
+        for (sq in 0 until 64) if (!occupied[sq]) {
+            emptyBg[emptyN++] = bgLum[sq]
+        }
+        if (emptyN >= 4) {
+            val se = emptyBg.copyOf(emptyN)
+            se.sort()
+            val half = (se[emptyN / 2 - 1] + se[emptyN / 2]) / 2f
+            val lights = FloatArray(emptyN)
+            val darks = FloatArray(emptyN)
+            var ln = 0
+            var dn = 0
+            for (i in 0 until emptyN) {
+                if (se[i] > half) lights[ln++] = se[i] else darks[dn++] = se[i]
+            }
+            if (ln > 0 && dn > 0) {
+                globalMid = (median(lights, ln) + median(darks, dn)) / 2f
+            }
+        }
+
         val occ = IntArray(64)
         for (sq in 0 until 64) {
-            val distance = kotlin.math.abs(medianLum[sq] - bgLum[sq])
-            occ[sq] = when {
-                contrast[sq] >= threshold || distance >= 14f ->
-                    if (medianLum[sq] >= bgLum[sq]) 1 else -1
-                else -> 0
+            if (!occupied[sq]) {
+                occ[sq] = 0
+            } else {
+                val dist = kotlin.math.abs(medianLum[sq] - bgLum[sq])
+                occ[sq] = when {
+                    dist >= 8f -> if (medianLum[sq] >= bgLum[sq]) 1 else -1
+                    !globalMid.isNaN() -> if (medianLum[sq] >= globalMid) 1 else -1
+                    else -> if (medianLum[sq] >= bgLum[sq]) 1 else -1
+                }
             }
         }
         return if (rect.flipped) flip(occ) else occ

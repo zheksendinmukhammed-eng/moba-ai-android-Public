@@ -643,7 +643,11 @@ class BotService : Service() {
             return
         }
         if (!synced) {
-            if (occ.contentEquals(engine.occupancy())) {
+            val startOcc = engine.occupancy()
+            var mism = 0
+            for (i in 0 until 64) if (occ[i] != startOcc[i]) mism++
+            val matches = 64 - mism
+            if (matches >= 61) {
                 startTicks++
                 if (startTicks >= 2) {
                     synced = true
@@ -651,10 +655,10 @@ class BotService : Service() {
                     updateStatus("Начало партии ✓. Играю белыми…")
                     botMove()
                 } else {
-                    updateStatus("Вижу начальную расстановку…")
+                    updateStatus("Начальная расстановка ($matches/64). Стартую…")
                 }
             } else {
-                val move = engine.inferMove(engine.occupancy(), occ)
+                val move = engine.inferMove(startOcc, occ)
                 if (move != null) {
                     engine.make(move)
                     synced = true
@@ -663,7 +667,10 @@ class BotService : Service() {
                     botMove()
                 } else {
                     startTicks = 0
-                    updateStatus("Жду партию: открой доску с начальной расстановкой")
+                    updateStatus(
+                        "Жду партию: доска $matches/64" +
+                            if (matches < 56) " — сетка не по доске, настрой заново" else ""
+                    )
                 }
             }
             return
@@ -690,7 +697,10 @@ class BotService : Service() {
         }
         val move = engine.inferMove(engine.occupancy(), occ)
         if (move == null) {
-            updateStatus("Ход не распознан, пробую снова…")
+            var d = 0
+            val cur = engine.occupancy()
+            for (i in 0 until 64) if (occ[i] != cur[i]) d++
+            updateStatus("Ход не распознан (расхождение $d клеток), пробую снова…")
             return
         }
         engine.make(move)
