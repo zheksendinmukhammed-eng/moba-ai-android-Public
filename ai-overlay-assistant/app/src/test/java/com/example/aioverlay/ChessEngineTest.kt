@@ -88,14 +88,14 @@ class ChessEngineTest {
         e.reset()
         // 1.e4 d5 2.exd5: проверяем распознавание взятия
         e.make(ChessEngine.Move(52, 36)) // e2-e4
-        e.make(ChessEngine.Move(51, 35)) // d7-d5
+        e.make(ChessEngine.Move(11, 27)) // d7-d5
         val before = e.occupancy()
-        e.make(ChessEngine.Move(36, 35)) // e4xd5
+        e.make(ChessEngine.Move(36, 27)) // e4xd5
         val after = e.occupancy()
         val reference = ChessEngine()
         reference.reset()
         reference.make(ChessEngine.Move(52, 36))
-        reference.make(ChessEngine.Move(51, 35))
+        reference.make(ChessEngine.Move(11, 27))
         val inferred = reference.inferMove(before, after)
         assertNotNull(inferred)
         assertEquals(36, inferred!!.from)

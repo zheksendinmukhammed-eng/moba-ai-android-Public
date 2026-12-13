@@ -85,10 +85,11 @@ object BoardReader {
 
         val occ = IntArray(64)
         for (sq in 0 until 64) {
-            if (contrast[sq] < threshold) {
-                occ[sq] = 0
-            } else {
-                occ[sq] = if (medianLum[sq] >= bgLum[sq]) 1 else -1
+            val distance = kotlin.math.abs(medianLum[sq] - bgLum[sq])
+            occ[sq] = when {
+                contrast[sq] >= threshold || distance >= 14f ->
+                    if (medianLum[sq] >= bgLum[sq]) 1 else -1
+                else -> 0
             }
         }
         return if (rect.flipped) flip(occ) else occ

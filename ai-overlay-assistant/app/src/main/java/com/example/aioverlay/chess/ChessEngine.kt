@@ -313,8 +313,8 @@ class ChessEngine {
         ep = if (kotlin.math.abs(p) == PAWN && kotlin.math.abs(m.to - m.from) == 16) {
             (m.from + m.to) / 2
         } else -1
-        if (p == KING) castling = castling and 0b1100.inv()
-        if (p == -KING) castling = castling and 0b0011.inv()
+        if (p == KING) castling = castling and 0b0011.inv()
+        if (p == -KING) castling = castling and 0b1100.inv()
         if (m.from == 63 || m.to == 63) castling = castling and 1.inv()
         if (m.from == 56 || m.to == 56) castling = castling and 2.inv()
         if (m.from == 7 || m.to == 7) castling = castling and 4.inv()
