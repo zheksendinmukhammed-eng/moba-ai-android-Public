@@ -35,7 +35,7 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
                 val choice = body.getJSONArray("choices").getJSONObject(0)
                 return Result(choice.getJSONObject("message"), model)
             }
-            last = describeError(response)
+            last = describeError(response, model)
             if (response.code == 401 || response.code == 403 || response.code == -1) return null
             model = settings.advanceModel() ?: break
         }
@@ -43,18 +43,36 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
         return null
     }
 
-    private fun describeError(response: Response): String = when {
-        response.code == 401 || response.code == 403 ->
-            "ключ отклонён сервером (${response.code}) — проверьте ключ и убедитесь, что адрес API соответствует провайдеру ключа (Gemini → generativelanguage.googleapis.com, Groq → api.groq.com, OpenRouter → openrouter.ai)"
-        response.code == 402 ->
-            "нет средств на балансе (402) — используйте бесплатные модели с «:free» в названии или пополните баланс"
-        response.code == 404 ->
-            "модель не найдена (404) — проверьте названия моделей в настройках"
-        response.code == 429 ->
-            "лимит запросов (429) — подождите или смените модель/провайдера"
-        response.code == -1 ->
-            "нет связи с сервером — проверьте интернет"
-        else -> "ошибка ${response.code}: ${response.body.take(150)}"
+    private fun describeError(response: Response, model: String): String {
+        val host = try {
+            java.net.URI(settings.apiUrl).host ?: settings.apiUrl
+        } catch (e: Exception) {
+            settings.apiUrl
+        }
+        return when {
+            response.code == 401 || response.code == 403 ->
+                "ключ отклонён сервером $host (${response.code}) — проверьте ключ и убедитесь, что адрес API соответствует провайдеру ключа (Gemini → generativelanguage.googleapis.com, Groq → api.groq.com, OpenRouter → openrouter.ai)"
+            response.code == 402 ->
+                "нет средств на балансе (402) — используйте бесплатные модели с «:free» в названии или пополните баланс"
+            response.code == 404 ->
+                "модель '$model' не найдена (404) на сервере $host — проверьте название модели"
+            response.code == 429 ->
+                "лимит запросов (429) — подождите или смените модель/провайдера"
+            response.code == -1 ->
+                "нет связи с сервером — проверьте интернет"
+            else -> "ошибка ${response.code}: ${response.body.take(150)}"
+        }
+    }
+
+    fun test(): String {
+        val model = settings.currentModel()
+            ?: return "✗ Ошибка: список моделей пуст — укажите модели в настройках"
+        val messages = JSONArray().put(
+            JSONObject().put("role", "user").put("content", "ping")
+        )
+        val response = callOnce(model, messages, JSONArray())
+        return if (response.code == 200) "✓ Работает! Модель '$model' отвечает на запросы."
+        else "✗ ${describeError(response, model)}"
     }
 
     private fun isRateLimitError(code: Int, body: String): Boolean =
