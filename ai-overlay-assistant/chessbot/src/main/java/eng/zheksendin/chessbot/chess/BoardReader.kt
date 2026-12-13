@@ -40,6 +40,7 @@ object BoardReader {
         val contrast = FloatArray(64)
         val medianLum = FloatArray(64)
         val bgLum = FloatArray(64)
+        val spread = FloatArray(64)
 
         for (sq in 0 until 64) {
             val r = sq / 8
@@ -69,8 +70,15 @@ object BoardReader {
             }
             medianLum[sq] = median(content, n)
             var mean = 0f
-            for (i in 0 until n) mean += content[i]
+            var mn = Float.MAX_VALUE
+            var mx = -Float.MAX_VALUE
+            for (i in 0 until n) {
+                mean += content[i]
+                if (content[i] < mn) mn = content[i]
+                if (content[i] > mx) mx = content[i]
+            }
             mean /= n
+            spread[sq] = mx - mn
             var acc = 0f
             for (i in 0 until n) {
                 val d = content[i] - mean
@@ -86,7 +94,8 @@ object BoardReader {
         val occupied = BooleanArray(64)
         for (sq in 0 until 64) {
             occupied[sq] = contrast[sq] >= threshold ||
-                kotlin.math.abs(medianLum[sq] - bgLum[sq]) >= 14f
+                kotlin.math.abs(medianLum[sq] - bgLum[sq]) >= 14f ||
+                spread[sq] >= 30f
         }
 
         var globalMid = Float.NaN

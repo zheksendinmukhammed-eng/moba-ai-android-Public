@@ -48,6 +48,8 @@ class BotService : Service() {
     private lateinit var btnFlip: Button
     private var panelParams: WindowManager.LayoutParams? = null
     private var previewView: PreviewGridView? = null
+    private val handleViews = ArrayList<View>(4)
+    private val handleParams = ArrayList<WindowManager.LayoutParams>(4)
     private var rootView: LinearLayout? = null
     private var bubble: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -68,6 +70,11 @@ class BotService : Service() {
     private var gen = 0
     private var boardRect: BoardReader.BoardRect? = null
 
+    private var games = 0
+    private val historyKeys = ArrayList<String>()
+    private val historyMoves = ArrayList<ChessEngine.Move>()
+    private val bookMem = HashMap<String, IntArray>()
+
     private var calibLeft = 0.06f
     private var calibTop = 0.28f
     private var calibRight = 0.94f
@@ -85,6 +92,8 @@ class BotService : Service() {
         engine = ChessEngine()
         engine.reset()
         loadSavedRect()
+        games = getSharedPreferences(XP_PREFS, Context.MODE_PRIVATE).getInt("games", 0)
+        loadBook()
         try {
             showPanel()
             updateStatus(if (boardRect == null) "«Сетка» — выдели доску. ✕ — свернуть в пузырь (удерживай ✕, чтобы выйти)" else "Доска сохранена. Включи ИИ")
@@ -254,7 +263,7 @@ class BotService : Service() {
         )
         val calibBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         calibBtnRow.addView(
-            makeButton("✓ Готово", "#2E7D32") { finishCalibration(true) },
+            makeButton("✓ Доска настроена", "#2E7D32") { finishCalibration(true) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
         )
         calibBtnRow.addView(
@@ -508,8 +517,104 @@ class BotService : Service() {
             }
         }
         calibRows.visibility = View.VISIBLE
-        updateStatus("Двигай ползунки: сетка ровно на 64 клетки. Затем «✓ Готово».")
+        addHandles()
+        updateStatus("Тяни синие круги по углам доски — сетка следует за пальцем. Затем «✓ Доска настроена».")
     }
+
+    // ---------- Угловые маркеры (сенсорная калибровка) ----------
+
+    private fun realScreen(): IntArray {
+        val metrics = android.util.DisplayMetrics()
+        wm.defaultDisplay.getRealMetrics(metrics)
+        return intArrayOf(metrics.widthPixels, metrics.heightPixels)
+    }
+
+    private fun addHandles() {
+        removeHandles()
+        for (i in 0 until 4) {
+            val v = View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#CC2979FF"))
+                    setStroke(dp(2), Color.WHITE)
+                }
+                setOnTouchListener(makeHandleTouchListener(i))
+            }
+            val p = WindowManager.LayoutParams(
+                dp(30), dp(30),
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            )
+            handleViews.add(v)
+            handleParams.add(p)
+            try {
+                wm.addView(v, p)
+            } catch (e: Exception) {
+                android.util.Log.e("ChessBot", "handle add failed", e)
+            }
+        }
+        updateHandlePositions()
+    }
+
+    private fun removeHandles() {
+        for (v in handleViews) {
+            try {
+                if (v.parent != null) wm.removeView(v)
+            } catch (e: Exception) { }
+        }
+        handleViews.clear()
+        handleParams.clear()
+    }
+
+    private fun updateHandlePositions() {
+        val wh = realScreen()
+        val xs = floatArrayOf(calibLeft, calibRight, calibRight, calibLeft)
+        val ys = floatArrayOf(calibTop, calibTop, calibBottom, calibBottom)
+        for (i in handleViews.indices) {
+            val p = handleParams[i]
+            p.x = (xs[i] * wh[0]).toInt() - p.width / 2
+            p.y = (ys[i] * wh[1]).toInt() - p.height / 2
+            try {
+                wm.updateViewLayout(handleViews[i], p)
+            } catch (e: Exception) { }
+        }
+    }
+
+    private fun makeHandleTouchListener(index: Int): View.OnTouchListener =
+        View.OnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> true
+                MotionEvent.ACTION_MOVE -> {
+                    val wh = realScreen()
+                    val nx = (event.rawX / wh[0]).coerceIn(0f, 1f)
+                    val ny = (event.rawY / wh[1]).coerceIn(0f, 1f)
+                    when (index) {
+                        0 -> {
+                            calibLeft = nx.coerceIn(0f, calibRight - 0.2f)
+                            calibTop = ny.coerceIn(0f, calibBottom - 0.2f)
+                        }
+                        1 -> {
+                            calibRight = nx.coerceIn(calibLeft + 0.2f, 1f)
+                            calibTop = ny.coerceIn(0f, calibBottom - 0.2f)
+                        }
+                        2 -> {
+                            calibRight = nx.coerceIn(calibLeft + 0.2f, 1f)
+                            calibBottom = ny.coerceIn(calibTop + 0.2f, 1f)
+                        }
+                        else -> {
+                            calibLeft = nx.coerceIn(0f, calibRight - 0.2f)
+                            calibBottom = ny.coerceIn(calibTop + 0.2f, 1f)
+                        }
+                    }
+                    updateHandlePositions()
+                    refreshPreview()
+                    true
+                }
+                else -> false
+            }
+        }
 
     private fun refreshPreview() {
         try {
@@ -544,6 +649,7 @@ class BotService : Service() {
         try {
             if (view != null && view.parent != null) wm.removeView(view)
         } catch (e: Exception) { }
+        removeHandles()
         if (::calibRows.isInitialized) calibRows.visibility = View.GONE
     }
 
@@ -610,6 +716,8 @@ class BotService : Service() {
         awaitingScreen = false
         awaitTicks = 0
         botThinking = false
+        historyKeys.clear()
+        historyMoves.clear()
         updateStatus(if (aiOn) "Сброшено. Жду начальную расстановку…" else "Сброшено")
     }
 
@@ -660,7 +768,9 @@ class BotService : Service() {
             } else {
                 val move = engine.inferMove(startOcc, occ)
                 if (move != null) {
+                    historyKeys.add(posKey())
                     engine.make(move)
+                    historyMoves.add(move)
                     synced = true
                     botWhite = false
                     updateStatus("Соперник: ${engine.sqName(move.from)}→${engine.sqName(move.to)}. Думаю…")
@@ -703,19 +813,82 @@ class BotService : Service() {
             updateStatus("Ход не распознан (расхождение $d клеток), пробую снова…")
             return
         }
+        historyKeys.add(posKey())
         engine.make(move)
+        historyMoves.add(move)
         updateStatus("Соперник: ${engine.sqName(move.from)}→${engine.sqName(move.to)}. Думаю…")
         botMove()
+    }
+
+    // ---------- Опыт: чем больше побед, тем сильнее ----------
+
+    private fun posKey(): String {
+        val occ = engine.occupancy()
+        val sb = StringBuilder(65)
+        for (v in occ) sb.append(if (v == 1) 'W' else if (v == -1) 'B' else '.')
+        sb.append(if (engine.whiteToMove) 'w' else 'b')
+        return sb.toString()
+    }
+
+    private fun loadBook() {
+        bookMem.clear()
+        val text = getSharedPreferences(XP_PREFS, Context.MODE_PRIVATE).getString("book", "") ?: ""
+        for (line in text.split("\n")) {
+            val parts = line.trim().split(" ")
+            if (parts.size == 4) {
+                try {
+                    bookMem[parts[0]] = intArrayOf(
+                        parts[1].toInt(), parts[2].toInt(), parts[3].toInt()
+                    )
+                } catch (e: Exception) { }
+            }
+        }
+    }
+
+    private fun bookMove(): ChessEngine.Move? {
+        val saved = bookMem[posKey()] ?: return null
+        val candidates = engine.legalMoves().filter { it.from == saved[0] && it.to == saved[1] }
+        if (candidates.isEmpty()) return null
+        return candidates.firstOrNull { it.promo == saved[2] } ?: candidates[0]
+    }
+
+    private fun saveBook() {
+        val prefs = getSharedPreferences(XP_PREFS, Context.MODE_PRIVATE)
+        val lines = LinkedHashSet(
+            (prefs.getString("book", "") ?: "").split("\n").filter { it.isNotBlank() }
+        )
+        val limit = minOf(historyKeys.size, 24)
+        for (i in 0 until limit) {
+            val m = historyMoves[i]
+            lines.add("${historyKeys[i]} ${m.from} ${m.to} ${m.promo}")
+        }
+        val trimmed = lines.toList().takeLast(200)
+        prefs.edit()
+            .putString("book", trimmed.joinToString("\n"))
+            .putInt("games", games)
+            .apply()
+        loadBook()
     }
 
     private fun botMove() {
         if (gameOver || botThinking) return
         botThinking = true
+        val budget = 1200L + (games * 150L).coerceAtMost(1800L)
+        val booked = bookMove()
+        if (booked != null) {
+            updateStatus("ИИ играет по опыту…")
+            val myGen = gen
+            handler.post {
+                botThinking = false
+                if (aiOn && myGen == gen) onBest(booked)
+            }
+            return
+        }
         updateStatus("ИИ думает…")
         val snap = engine.snapshot()
         val myGen = gen
         Thread {
-            val best = try { snap.bestMove(1200) } catch (e: Exception) { null }
+            val best = try { snap.bestMove(budget) } catch (e: Exception) { null }
             handler.post {
                 botThinking = false
                 if (aiOn && myGen == gen) onBest(best)
@@ -728,7 +901,9 @@ class BotService : Service() {
             checkEnd()
             return
         }
+        historyKeys.add(posKey())
         engine.make(best)
+        historyMoves.add(best)
         if (checkEnd()) return
         val notation = "${engine.sqName(best.from)} → ${engine.sqName(best.to)}"
         val acc = ScreenControlService.instance
@@ -787,11 +962,14 @@ class BotService : Service() {
         val legal = engine.legalMoves()
         if (legal.isNotEmpty()) return false
         gameOver = true
-        updateStatus(
-            if (engine.inCheck(engine.whiteToMove)) {
-                if (engine.whiteToMove) "☠ Мат — победили чёрные" else "☠ Мат — победили белые"
-            } else "🤝 Пат — ничья. Жми ↺ для новой партии"
-        )
+        games++
+        val botWon = engine.inCheck(engine.whiteToMove) && engine.whiteToMove != botWhite
+        if (botWon) saveBook()
+        getSharedPreferences(XP_PREFS, Context.MODE_PRIVATE).edit().putInt("games", games).apply()
+        val result = if (engine.inCheck(engine.whiteToMove)) {
+            if (engine.whiteToMove) "☠ Мат — победили чёрные" else "☠ Мат — победили белые"
+        } else "🤝 Пат — ничья"
+        updateStatus("$result. Опыт: $games партий. Жми ↺ для новой")
         return true
     }
 
@@ -840,5 +1018,6 @@ class BotService : Service() {
         private const val CHANNEL_ID = "chessbot_channel"
         private const val NOTIF_ID = 45
         private const val CALIB_PREFS = "chessbot_calibration"
+        private const val XP_PREFS = "chessbot_xp"
     }
 }
