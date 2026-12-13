@@ -48,6 +48,10 @@ class BotService : Service() {
     private lateinit var btnFlip: Button
     private var panelParams: WindowManager.LayoutParams? = null
     private var previewView: PreviewGridView? = null
+    private var rootView: LinearLayout? = null
+    private var bubble: TextView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var minimized = false
 
     private var capture = ScreenCaptureManager(this)
     private var captureStarted = false
@@ -83,7 +87,7 @@ class BotService : Service() {
         loadSavedRect()
         try {
             showPanel()
-            updateStatus(if (boardRect == null) "Выдели доску кнопкой «Сетка», потом включи ИИ" else "Доска сохранена. Включи ИИ")
+            updateStatus(if (boardRect == null) "«Сетка» — выдели доску. ✕ — свернуть в пузырь (удерживай ✕, чтобы выйти)" else "Доска сохранена. Включи ИИ")
         } catch (e: Exception) {
             android.util.Log.e("ChessBot", "init failed", e)
         }
@@ -91,11 +95,26 @@ class BotService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = buildNotification()
+        var started = false
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            try {
+                startForeground(
+                    NOTIF_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+                started = true
+            } catch (e: Exception) {
+                try {
+                    startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                    started = true
+                } catch (e2: Exception) { }
+            }
         } else {
             startForeground(NOTIF_ID, notification)
+            started = true
         }
+        if (!started) stopSelf()
         return START_NOT_STICKY
     }
 
@@ -169,11 +188,7 @@ class BotService : Service() {
             textSize = 16f
             setPadding(dp(4), dp(2), dp(6), dp(2))
             setOnClickListener {
-                aiOn = false
-                gen++
-                handler.removeCallbacks(watcher)
-                exitCalibration()
-                stopSelf()
+                minimizeToBubble()
             }
         }
         val titleRow = LinearLayout(this).apply {
@@ -268,6 +283,7 @@ class BotService : Service() {
             y = dp(40)
         }
         wm.addView(root, panelParams)
+        rootView = root
 
         var downX = 0f
         var downY = 0f
@@ -288,6 +304,128 @@ class BotService : Service() {
     }
 
     private var flipped = false
+
+    // ---------- Сворачивание в пузырь ----------
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun minimizeToBubble() {
+        exitCalibration()
+        val root = rootView
+        if (root != null) {
+            try {
+                if (root.parent != null) wm.removeView(root)
+            } catch (e: Exception) { }
+        }
+        if (bubble == null) {
+            bubble = TextView(this).apply {
+                text = "♛"
+                textSize = 20f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#E02E7D32"))
+                }
+            }
+        }
+        if (bubbleParams == null) {
+            bubbleParams = WindowManager.LayoutParams(
+                dp(46), dp(46),
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = dp(12)
+                y = dp(120)
+            }
+        }
+        val b = bubble!!
+        try {
+            if (b.parent == null) wm.addView(b, bubbleParams)
+        } catch (e: Exception) {
+            android.util.Log.e("ChessBot", "bubble add failed", e)
+            return
+        }
+        minimized = true
+        var downX = 0f
+        var downY = 0f
+        var moved = false
+        var downAt = 0L
+        b.setOnTouchListener { _, event ->
+            val params = bubbleParams ?: return@setOnTouchListener true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    moved = false
+                    downAt = android.os.SystemClock.uptimeMillis()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true
+                    params.x += dx.toInt()
+                    params.y += dy.toInt()
+                    downX = event.rawX; downY = event.rawY
+                    try { wm.updateViewLayout(b, params) } catch (e: Exception) { }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        if (android.os.SystemClock.uptimeMillis() - downAt > 600) {
+                            closeService()
+                        } else {
+                            restorePanel()
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun restorePanel() {
+        val b = bubble
+        if (b != null) {
+            try {
+                if (b.parent != null) wm.removeView(b)
+            } catch (e: Exception) { }
+        }
+        val root = rootView
+        val params = panelParams
+        if (root != null && params != null) {
+            try {
+                if (root.parent == null) wm.addView(root, params)
+                minimized = false
+            } catch (e: Exception) {
+                android.util.Log.e("ChessBot", "restore failed", e)
+            }
+        }
+    }
+
+    private fun closeService() {
+        aiOn = false
+        gen++
+        handler.removeCallbacks(watcher)
+        stopSelf()
+    }
+
+    private fun removeWindows() {
+        val root = rootView
+        if (root != null) {
+            try {
+                if (root.parent != null) wm.removeView(root)
+            } catch (e: Exception) { }
+        }
+        val b = bubble
+        if (b != null) {
+            try {
+                if (b.parent != null) wm.removeView(b)
+            } catch (e: Exception) { }
+        }
+    }
 
     private fun boardViewFlip() {
         flipped = !flipped
@@ -681,6 +819,7 @@ class BotService : Service() {
         aiOn = false
         gen++
         handler.removeCallbacks(watcher)
+        removeWindows()
         exitCalibration()
         capture.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
