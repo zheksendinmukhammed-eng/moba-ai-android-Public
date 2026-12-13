@@ -37,10 +37,9 @@ object BoardReader {
         val cellW = bw / 8f
         val cellH = bh / 8f
 
-        val contrast = FloatArray(64)
-        val medianLum = FloatArray(64)
-        val bgLum = FloatArray(64)
+        val medLum = FloatArray(64)
         val spread = FloatArray(64)
+        val darkFrac = FloatArray(64)
 
         for (sq in 0 until 64) {
             val r = sq / 8
@@ -48,90 +47,53 @@ object BoardReader {
             val x0 = left + f * cellW
             val y0 = top + r * cellH
 
-            val ring = FloatArray(16)
-            var ringN = 0
-            for (i in 0..3) {
-                val t = 0.06f + 0.2933f * i
-                ring[ringN++] = lumAt(x0 + cellW * t, y0 + cellH * 0.05f)
-                ring[ringN++] = lumAt(x0 + cellW * t, y0 + cellH * 0.95f)
-                ring[ringN++] = lumAt(x0 + cellW * 0.05f, y0 + cellH * t)
-                ring[ringN++] = lumAt(x0 + cellW * 0.95f, y0 + cellH * t)
-            }
-            bgLum[sq] = median(ring, ringN)
-
-            val content = FloatArray(81)
+            val content = FloatArray(49)
             var n = 0
-            for (i in 0..8) {
-                for (j in 0..8) {
-                    val px = x0 + cellW * (0.28f + 0.44f * i / 8f)
-                    val py = y0 + cellH * (0.28f + 0.44f * j / 8f)
-                    content[n++] = lumAt(px, py)
-                }
-            }
-            medianLum[sq] = median(content, n)
-            var mean = 0f
             var mn = Float.MAX_VALUE
             var mx = -Float.MAX_VALUE
-            for (i in 0 until n) {
-                mean += content[i]
-                if (content[i] < mn) mn = content[i]
-                if (content[i] > mx) mx = content[i]
+            var dark = 0
+            for (i in 0..6) {
+                for (j in 0..6) {
+                    val px = x0 + cellW * (0.18f + 0.64f * i / 6f)
+                    val py = y0 + cellH * (0.18f + 0.64f * j / 6f)
+                    val v = lumAt(px, py)
+                    content[n++] = v
+                    if (v < mn) mn = v
+                    if (v > mx) mx = v
+                    if (v < 100f) dark++
+                }
             }
-            mean /= n
+            medLum[sq] = median(content, n)
             spread[sq] = mx - mn
-            var acc = 0f
-            for (i in 0 until n) {
-                val d = content[i] - mean
-                acc += d * d
-            }
-            contrast[sq] = sqrt(acc / n)
+            darkFrac[sq] = dark / n.toFloat()
         }
 
-        val sorted = contrast.copyOf()
-        sorted.sort()
-        val threshold = max(6f, (sorted[31] + sorted[32]) / 2f)
-
-        val occupied = BooleanArray(64)
+        var lightMed = 230f
+        var darkMed = 120f
+        val emptyMed = ArrayList<Float>(64)
         for (sq in 0 until 64) {
-            occupied[sq] = contrast[sq] >= threshold ||
-                kotlin.math.abs(medianLum[sq] - bgLum[sq]) >= 14f ||
-                spread[sq] >= 30f
+            if (spread[sq] < 30f) emptyMed.add(medLum[sq])
         }
-
-        var globalMid = Float.NaN
-        val emptyBg = FloatArray(64)
-        var emptyN = 0
-        for (sq in 0 until 64) if (!occupied[sq]) {
-            emptyBg[emptyN++] = bgLum[sq]
-        }
-        if (emptyN >= 4) {
-            val se = emptyBg.copyOf(emptyN)
-            se.sort()
-            val half = (se[emptyN / 2 - 1] + se[emptyN / 2]) / 2f
-            val lights = FloatArray(emptyN)
-            val darks = FloatArray(emptyN)
-            var ln = 0
-            var dn = 0
-            for (i in 0 until emptyN) {
-                if (se[i] > half) lights[ln++] = se[i] else darks[dn++] = se[i]
+        if (emptyMed.size >= 8) {
+            emptyMed.sort()
+            val half = emptyMed[emptyMed.size / 2]
+            val lights = ArrayList<Float>()
+            val darks = ArrayList<Float>()
+            for (v in emptyMed) {
+                if (v > half) lights.add(v) else darks.add(v)
             }
-            if (ln > 0 && dn > 0) {
-                globalMid = (median(lights, ln) + median(darks, dn)) / 2f
+            if (lights.isNotEmpty() && darks.isNotEmpty()) {
+                lightMed = lights[lights.size / 2]
+                darkMed = darks[darks.size / 2]
             }
         }
+        val mid = (lightMed + darkMed) / 2f
 
         val occ = IntArray(64)
         for (sq in 0 until 64) {
-            if (!occupied[sq]) {
-                occ[sq] = 0
-            } else {
-                val dist = kotlin.math.abs(medianLum[sq] - bgLum[sq])
-                occ[sq] = when {
-                    dist >= 8f -> if (medianLum[sq] >= bgLum[sq]) 1 else -1
-                    !globalMid.isNaN() -> if (medianLum[sq] >= globalMid) 1 else -1
-                    else -> if (medianLum[sq] >= bgLum[sq]) 1 else -1
-                }
-            }
+            occ[sq] = if (darkFrac[sq] >= 0.06f || spread[sq] >= 25f) {
+                if (medLum[sq] >= mid) 1 else -1
+            } else 0
         }
         return if (rect.flipped) flip(occ) else occ
     }

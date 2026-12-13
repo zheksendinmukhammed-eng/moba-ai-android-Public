@@ -47,6 +47,7 @@ class BoardReaderTest {
                     val ch = pieces[sq]
                     when {
                         ch == null -> bg
+                        dx * dx + dy * dy > (pieceRadius * 0.78f) * (pieceRadius * 0.78f) -> 60f
                         ch.isUpperCase() -> 250f
                         else -> 25f
                     }

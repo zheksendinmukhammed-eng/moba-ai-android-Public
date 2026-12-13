@@ -28,6 +28,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import eng.zheksendin.chessbot.chess.BoardReader
 import eng.zheksendin.chessbot.chess.ChessEngine
+import eng.zheksendin.chessbot.chess.DiagBoardView
 import eng.zheksendin.chessbot.chess.PreviewGridView
 import eng.zheksendin.chessbot.screen.ScreenCaptureManager
 import eng.zheksendin.chessbot.screen.ScreenControlService
@@ -43,6 +44,9 @@ class BotService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var engine: ChessEngine
     private lateinit var status: TextView
+    private lateinit var diagView: DiagBoardView
+    private lateinit var readCounter: TextView
+    private var lastRead: IntArray? = null
     private lateinit var btnAi: Button
     private lateinit var calibRows: LinearLayout
     private lateinit var btnFlip: Button
@@ -215,6 +219,26 @@ class BotService : Service() {
             setPadding(dp(4), dp(6), dp(4), dp(2))
         }
         root.addView(status)
+
+        diagView = DiagBoardView(this).apply {
+            occGetter = { lastRead }
+        }
+        root.addView(
+            diagView,
+            LinearLayout.LayoutParams(dp(100), dp(100)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(4)
+            }
+        )
+
+        readCounter = TextView(this).apply {
+            text = "Доска: —"
+            setTextColor(Color.parseColor("#8A93A5"))
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), 0)
+        }
+        root.addView(readCounter)
 
         val btnGrid = makeButton("📐 Сетка", "#2979FF") { toggleCalibration() }
         btnAi = makeButton("ИИ: ВЫКЛ", "#1E242E") { toggleAi() }
@@ -500,15 +524,20 @@ class BotService : Service() {
                 }
             }
             previewView = view
+            val wh = realScreen()
             val params = WindowManager.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                wh[0],
+                wh[1],
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT
-            )
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 0
+                y = 0
+            }
             try {
                 wm.addView(view, params)
             } catch (e: Exception) {
@@ -740,6 +769,16 @@ class BotService : Service() {
             val occ = bmp?.let { BoardReader.readOccupancy(it, rect) }
             handler.post {
                 busy = false
+                lastRead = occ
+                try { diagView.refresh() } catch (e: Exception) { }
+                if (occ != null) {
+                    val cur = engine.occupancy()
+                    var m = 0
+                    for (i in 0 until 64) if (occ[i] == cur[i]) m++
+                    try { readCounter.text = "Доска: $m/64" } catch (e: Exception) { }
+                } else {
+                    try { readCounter.text = "Доска: не читается" } catch (e: Exception) { }
+                }
                 if (aiOn && myGen == gen) onScreen(occ)
             }
         }.start()
