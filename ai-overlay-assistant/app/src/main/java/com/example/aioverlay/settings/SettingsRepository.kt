@@ -82,7 +82,7 @@ class SettingsRepository(context: Context) {
         val MODELS_OPENAI = listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
 
         fun providerOfKey(key: String): String = when {
-            key.startsWith("AIza") -> "gemini"
+            key.startsWith("AIza") || key.startsWith("AQ.") -> "gemini"
             key.startsWith("gsk_") -> "groq"
             key.startsWith("sk-or-") -> "openrouter"
             key.startsWith("sk-") -> "openai"
