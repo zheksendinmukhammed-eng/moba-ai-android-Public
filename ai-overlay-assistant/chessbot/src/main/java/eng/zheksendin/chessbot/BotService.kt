@@ -524,6 +524,12 @@ class BotService : Service() {
         } catch (e: Exception) { }
     }
 
+    private fun realScreen(): IntArray {
+        val metrics = android.util.DisplayMetrics()
+        wm.defaultDisplay.getRealMetrics(metrics)
+        return intArrayOf(metrics.widthPixels, metrics.heightPixels)
+    }
+
     private fun finishCalibration(save: Boolean) {
         if (save) {
             val prefs = getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
