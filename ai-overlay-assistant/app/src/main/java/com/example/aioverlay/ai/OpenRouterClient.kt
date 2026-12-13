@@ -56,8 +56,15 @@ class OpenRouterClient(private val settings: com.example.aioverlay.settings.Sett
                 "нет средств на балансе (402) — используйте бесплатные модели с «:free» в названии или пополните баланс"
             response.code == 404 ->
                 "модель '$model' не найдена (404) на сервере $host — проверьте название модели"
-            response.code == 429 ->
-                "лимит запросов (429) — подождите или смените модель/провайдера"
+            response.code == 429 -> when {
+                response.body.contains("insufficient_quota", true) ||
+                    response.body.contains("exceeded your current quota", true) ->
+                    "у ключа закончилась квота (429): у OpenAI бесплатного API нет — пополните баланс на platform.openai.com или возьмите бесплатный ключ Gemini (AIza…) / Groq (gsk_…)"
+                response.body.contains("free-models-per-day", true) ->
+                    "дневной лимит бесплатных моделей OpenRouter исчерпан (429) — повторите завтра или возьмите бесплатный ключ Gemini (AIza…)"
+                else ->
+                    "лимит запросов (429) — подождите минуту или смените модель/провайдера"
+            }
             response.code == -1 ->
                 "нет связи с сервером — проверьте интернет"
             else -> "ошибка ${response.code}: ${response.body.take(150)}"
