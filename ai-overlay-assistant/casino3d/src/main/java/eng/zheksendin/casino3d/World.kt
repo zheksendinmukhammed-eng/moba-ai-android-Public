@@ -1537,7 +1537,7 @@ class World : ApplicationAdapter() {
                 for (s in stations) s.bake()
                 initParticles()
                 loading = false
-                onUi()
+                onUi?.invoke()
             }
             Gdx.gl.glClearColor(0.02f, 0.02f, 0.05f, 1f)
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)

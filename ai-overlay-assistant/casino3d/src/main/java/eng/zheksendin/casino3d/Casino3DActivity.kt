@@ -126,7 +126,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         for ((play, panel) in gamePanels) {
             panel.visibility = if (cur == play) android.view.View.VISIBLE else android.view.View.GONE
         }
-        if (world.isLoading) {
+        if (world.loading) {
             msg.text = "ЗАГРУЗКА 3D-ЗАЛА..."
             msg.setTextColor(0xFFFFD54F.toInt())
         } else if (cur == null && world.walkState()) {
