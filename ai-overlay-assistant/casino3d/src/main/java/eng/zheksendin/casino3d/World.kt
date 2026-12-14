@@ -193,6 +193,14 @@ class World : ApplicationAdapter() {
         private set
 
     override fun create() {
+        try {
+            createInner()
+        } catch (t: Throwable) {
+            glbError = "СТАРТ: " + t.javaClass.simpleName + ": " + (t.message ?: "").take(70)
+        }
+    }
+
+    private fun createInner() {
         batch = ModelBatch()
         env = Environment()
         env.set(ColorAttribute.createAmbient(0.55f, 0.53f, 0.58f, 1f))
@@ -1523,6 +1531,17 @@ class World : ApplicationAdapter() {
     // ===== main loop =====
 
     override fun render() {
+        try {
+            renderInner()
+        } catch (t: Throwable) {
+            if (glbError == null || !glbError.startsWith("КАДР: ")) {
+                glbError = "КАДР: " + t.javaClass.simpleName + ": " + (t.message ?: "").take(70)
+                onUi?.invoke()
+            }
+        }
+    }
+
+    private fun renderInner() {
         val dt = Gdx.graphics.deltaTime
         time += dt
         if (loading) {

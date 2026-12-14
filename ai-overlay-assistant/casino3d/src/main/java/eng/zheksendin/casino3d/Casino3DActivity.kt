@@ -18,6 +18,35 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val self = this
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val sw = java.io.StringWriter()
+            throwable.printStackTrace(java.io.PrintWriter(sw))
+            val text = throwable.javaClass.name + "\n" + (throwable.message ?: "") + "\n" + sw.toString().take(2500)
+            try {
+                val dir = getExternalFilesDir(null)
+                if (dir != null) java.io.File(dir, "crash.txt").writeText(text)
+            } catch (t: Throwable) {}
+            runOnUiThread {
+                try {
+                    val scr = FrameLayout(self)
+                    scr.setBackgroundColor(0xEE101418.toInt())
+                    scr.isClickable = true
+                    val tv = TextView(self)
+                    tv.text = "ОШИБКА ИГРЫ (пришли скрин):\n\n$text"
+                    tv.setTextColor(0xFFFF5252.toInt())
+                    tv.textSize = 9f
+                    tv.setPadding(16, 16, 16, 16)
+                    tv.movementMethod = android.text.method.ScrollingMovementMethod()
+                    scr.addView(tv, FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                    self.addContentView(scr, android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                } catch (t: Throwable) {}
+            }
+        }
         world = World()
         val cfg = com.badlogic.gdx.backends.android.AndroidApplicationConfiguration()
         cfg.r = 8; cfg.g = 8; cfg.b = 8; cfg.a = 8
@@ -127,8 +156,14 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
             panel.visibility = if (cur == play) android.view.View.VISIBLE else android.view.View.GONE
         }
         if (world.loading) {
-            msg.text = "ЗАГРУЗКА 3D-ЗАЛА..."
-            msg.setTextColor(0xFFFFD54F.toInt())
+            val st = world.modelsStatus()
+            if (st.contains("ОШИБКА")) {
+                msg.text = "ЗАГРУЗКА ЗАЛА... $st"
+                msg.setTextColor(0xFFFF5252.toInt())
+            } else {
+                msg.text = "ЗАГРУЗКА 3D-ЗАЛА..."
+                msg.setTextColor(0xFFFFD54F.toInt())
+            }
         } else if (cur == null && world.walkState()) {
             val st = world.modelsStatus()
             msg.text = "ТАП В ИГРЕ = ДЕЙСТВИЕ. Полоса снизу — ставки и ИИ. | $st"
