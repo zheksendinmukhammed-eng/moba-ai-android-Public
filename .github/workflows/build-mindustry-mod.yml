@@ -27,15 +27,18 @@ jobs:
         working-directory: mindustry-src
         run: ./gradlew pack --no-daemon --stacktrace
 
+      - name: Подготовка keystore
+        run: cp mindustry-mod/release.keystore bekeystore.jks
+
       - name: Сборка подписанного APK
         working-directory: mindustry-src
         run: |
           ./gradlew android:assembleRelease --no-daemon --stacktrace
         env:
-          RELEASE_STORE_FILE: ${{ github.workspace }}/mindustry-mod/release.keystore
-          RELEASE_STORE_PASSWORD: ai-overlay-signing-2026
-          RELEASE_KEY_ALIAS: ai-overlay
-          RELEASE_KEY_PASSWORD: ai-overlay-signing-2026
+          CI: "true"
+          keystore_password: ai-overlay-signing-2026
+          keystore_alias: ai-overlay
+          keystore_alias_password: ai-overlay-signing-2026
 
       - name: Загрузка артефакта
         uses: actions/upload-artifact@v4
