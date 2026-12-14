@@ -46,14 +46,15 @@ index d42ffe6..6c29b47 100644
  </resources>
 diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
 new file mode 100644
-index 0000000..3fb1a10
+index 0000000..fc52603
 --- /dev/null
 +++ b/core/src/mindustry/extra/CheatPanel.java
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +package mindustry.extra;
 +
 +import arc.Core;
 +import arc.Events;
++import arc.scene.Group;
 +import arc.scene.ui.layout.Table;
 +import arc.util.Time;
 +import mindustry.Vars;
