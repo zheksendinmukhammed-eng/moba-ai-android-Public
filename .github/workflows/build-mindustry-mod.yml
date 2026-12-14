@@ -11,22 +11,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Загрузка Mindustry
-        run: git clone --depth 1 https://github.com/Anuken/Mindustry.git mindustry-src
+      - name: Загрузка Mindustry v9
+        run: git clone --depth 1 --branch v9 https://github.com/Anuken/Mindustry.git mindustry-src
 
       - name: Наложение патча чит-меню
-        run: git -C mindustry-src apply --verbose ../mindustry-mod/mindustry-cheat.patch
+        run: git -C mindustry-src apply --verbose ../mindustry-mod/mindustry-cheat-v9.patch
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
+
+      - name: Сборка спрайтов
+        working-directory: mindustry-src
+        run: ./gradlew pack --no-daemon --stacktrace
 
       - name: Сборка подписанного APK
         working-directory: mindustry-src
         run: |
-          ./gradlew android:assembleRelease --no-daemon -x lint
+          ./gradlew android:assembleRelease --no-daemon --stacktrace
         env:
           RELEASE_STORE_FILE: ${{ github.workspace }}/mindustry-mod/release.keystore
           RELEASE_STORE_PASSWORD: ai-overlay-signing-2026
