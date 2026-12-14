@@ -1,0 +1,401 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 04b2fbc..ea74b88 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -24,7 +24,8 @@ android {
+ 	if (props.getProperty('keystore') != null) {
+ 		signingConfigs {
+ 			release {
+-				storeFile file(props['keystore'])
++				storeFile file(props["keystore"])
++				storeType "PKCS12"
+ 				storePassword props['keystore.password']
+ 				keyAlias props['key']
+ 				keyPassword props['key.password']
+@@ -93,6 +94,11 @@ tasks.register("prepareAssets") {
+ 		copy {
+ 			from "${projRoot}/builtin" exclude "**/CMakeLists.txt" into "${assetsFolder}/builtin"
+ 		}
++		copy {
++			if (project.file("${projRoot}/bundle/games").exists()) {
++				from "${projRoot}/bundle/games" into "${assetsFolder}/games"
++			}
++		}
+ 		copy {
+ 			from "${projRoot}/client/shaders" into "${assetsFolder}/client/shaders"
+ 		}
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 8b8bc62..1934309 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-	<string name="label">Luanti</string>
++	<string name="label">Luanti AI</string>
+ 	<string name="loading">Loading&#8230;</string>
+ 	<string name="notification_channel_name">General notification</string>
+ 	<string name="notification_channel_description">Notifications from Luanti</string>
+diff --git a/builtin/game/autopilot.lua b/builtin/game/autopilot.lua
+new file mode 100644
+index 0000000..af9c0aa
+--- /dev/null
++++ b/builtin/game/autopilot.lua
+@@ -0,0 +1,346 @@
++--Luanti AI: автопилот. Бот сам играет за игрока (одиночная игра).
++--Команды чата:
++--  /ai walk  - гулять, копать препятствия, не падать
++--  /ai ore   - искать руду рядом и выкапывать её
++--  /ai dig   - копать шахту вниз (лестница)
++--  /ai off   - выключить бота
++--  /ai status- статус
++
++local ai = {
++	enabled = false,
++	mode = "walk",
++	timer = 0,
++	walk_timer = 0,
++	walk_yaw = 0,
++	dig_yaw = nil,
++	base_y = nil,
++	dig_count = 0,
++	ore_count = 0,
++	hud_id = nil,
++	stuck = 0,
++	last_pos = nil,
++}
++
++local function spos(v)
++	return math.floor(v + 0.5)
++end
++
++local function is_air(name)
++	return name == "air" or name == "ignore"
++end
++
++local function is_clear(pos)
++	local node = core.get_node_or_nil(pos)
++	if not node then
++		return false
++	end
++	return is_air(node.name)
++end
++
++local function dig(pos)
++	local node = core.get_node_or_nil(pos)
++	if not node then
++		return false
++	end
++	if is_air(node.name) then
++		return true
++	end
++	local def = core.registered_nodes[node.name]
++	if def and def.walkable == false and def.liquidtype == "none" and node.name ~= "air" then
++		return true
++	end
++	core.remove_node(pos)
++	ai.dig_count = ai.dig_count + 1
++	return true
++end
++
++local function face(player, dx, dz)
++	local yaw = math.atan2(-dx, -dz)
++	pcall(function() player:set_yaw(yaw) end)
++	pcall(function() player:set_look_horizontal(yaw) end)
++	pcall(function() player:set_pitch(0) end)
++end
++
++local function ground_y(x, z, y_from)
++	for y = y_from + 1, y_from - 4, -1 do
++		local node = core.get_node_or_nil({x = x, y = y, z = z})
++		if node then
++			local def = core.registered_nodes[node.name]
++			if def and def.walkable then
++				return y
++			end
++		end
++	end
++	return nil
++end
++
++local function in_water(pos)
++	local node = core.get_node_or_nil({x = spos(pos.x), y = spos(pos.y + 1), z = spos(pos.z)})
++	if not node then
++		return false
++	end
++	return string.find(node.name, "water") ~= nil or string.find(node.name, "lava") ~= nil
++end
++
++local function step_toward(player, tx, tz, allow_dig)
++	local pos = player:get_pos()
++	local px, py, pz = pos.x, pos.y, pos.z
++	local dx = tx - px
++	local dz = tz - pz
++	local len = math.sqrt(dx * dx + dz * dz)
++	if len < 0.05 then
++		return true
++	end
++	local step = math.min(0.4, len)
++	local nx = px + dx / len * step
++	local nz = pz + dz / len * step
++	local bx, bz = spos(nx), spos(nz)
++	local by = spos(py)
++	local gy = ground_y(bx, bz, by)
++	if not gy then
++		return false
++	end
++	if gy > by then
++		if not allow_dig then
++			return false
++		end
++		dig({x = bx, y = gy, z = bz})
++		return false
++	end
++	local feet = {x = bx, y = gy + 1, z = bz}
++	local head = {x = bx, y = gy + 2, z = bz}
++	if not is_clear(feet) then
++		if not allow_dig or not dig(feet) then
++			return false
++		end
++	end
++	if not is_clear(head) then
++		if not allow_dig or not dig(head) then
++			return false
++		end
++	end
++	player:set_pos({x = nx, y = gy + 1.01, z = nz})
++	return true
++end
++
++local ORE_NAMES = {
++	"default:stone_with_coal",
++	"default:stone_with_iron",
++	"default:stone_with_copper",
++	"default:stone_with_tin",
++	"default:stone_with_gold",
++	"default:stone_with_mese",
++	"default:stone_with_diamond",
++}
++
++local function find_ore(pos)
++	local ok, target = pcall(core.find_node_near, pos, 8, ORE_NAMES)
++	if ok and target then
++		return target
++	end
++	for r = 2, 7 do
++		for dx = -r, r do
++			for dz = -r, r do
++				for dy = -3, 3 do
++					local p = {x = spos(pos.x) + dx, y = spos(pos.y) + dy, z = spos(pos.z) + dz}
++					local node = core.get_node_or_nil(p)
++					if node then
++						for _, name in ipairs(ORE_NAMES) do
++							if node.name == name then
++								return p
++							end
++						end
++					end
++				end
++			end
++		end
++	end
++	return nil
++end
++
++local function hud_text()
++	local depth = ""
++	if ai.mode == "dig" and ai.base_y then
++		depth = " | глубина: " .. math.max(0, math.floor(ai.base_y - (ai.last_y or ai.base_y)))
++	end
++	return "🤖 ИИ: " .. ai.mode .. " | копал: " .. ai.dig_count .. " | руда: " .. ai.ore_count .. depth
++end
++
++local function hud_update(player)
++	if ai.hud_id then
++		pcall(function()
++			player:hud_change(ai.hud_id, "text", hud_text())
++		end)
++	end
++end
++
++local function hud_add(player)
++	if ai.hud_id then
++		pcall(function() player:hud_remove(ai.hud_id) end)
++	end
++	pcall(function()
++		ai.hud_id = player:hud_add({
++			hud_elem_type = "text",
++			type = "text",
++			position = {x = 0.5, y = 0.08},
++			alignment = {x = 0, y = 0},
++			size = {x = 1.6, y = 1.6},
++			number = 0x9FE870,
++			text = hud_text(),
++			z_index = 100,
++		})
++	end)
++end
++
++local function anti_stuck(player)
++	local pos = player:get_pos()
++	if ai.last_pos then
++		local dx = pos.x - ai.last_pos.x
++		local dz = pos.z - ai.last_pos.z
++		if dx * dx + dz * dz < 0.04 then
++			ai.stuck = ai.stuck + 1
++			if ai.stuck >= 8 then
++				ai.stuck = 0
++				ai.walk_yaw = ai.walk_yaw + math.random() * math.pi
++				ai.dig_yaw = nil
++				return false
++			end
++		else
++			ai.stuck = 0
++		end
++	end
++	ai.last_pos = {x = pos.x, y = pos.y, z = pos.z}
++	return true
++end
++
++local function do_ore(player)
++	local pos = player:get_pos()
++	local target = find_ore(pos)
++	if not target then
++		ai.walk_yaw = ai.walk_yaw + (math.random() - 0.5)
++		face(player, -math.sin(ai.walk_yaw), -math.cos(ai.walk_yaw))
++		step_toward(player, pos.x - math.sin(ai.walk_yaw) * 2, pos.z - math.cos(ai.walk_yaw) * 2, true)
++		return
++	end
++	local dx = target.x + 0.5 - pos.x
++	local dz = target.z + 0.5 - pos.z
++	local dist = math.sqrt(dx * dx + dz * dz)
++	if dist < 1.2 and math.abs(target.y + 0.5 - pos.y) < 1.6 then
++		if dig(target) then
++			ai.ore_count = ai.ore_count + 1
++		end
++		return
++	end
++	face(player, dx, dz)
++	if target.y < spos(pos.y) - 1 and dist < 1.5 then
++		dig({x = spos(pos.x), y = spos(pos.y) - 1, z = spos(pos.z)})
++		return
++	end
++	step_toward(player, target.x + 0.5, target.z + 0.5, true)
++end
++
++local function do_dig(player)
++	local pos = player:get_pos()
++	local fy = spos(pos.y)
++	if not ai.dig_yaw then
++		ai.dig_yaw = player:get_yaw() or 0
++	end
++	if not ai.base_y then
++		ai.base_y = fy
++	end
++	if fy < -60 then
++		ai.enabled = false
++		core.chat_send_player(player:get_player_name(), "🤖 Достиг глубины -60. /ai walk чтобы вернуться гулять")
++		hud_update(player)
++		return
++	end
++	if in_water(pos) then
++		ai.dig_yaw = ai.dig_yaw + math.pi / 2
++		ai.base_y = nil
++		return
++	end
++	local dirx = -math.sin(ai.dig_yaw)
++	local dirz = -math.cos(ai.dig_yaw)
++	face(player, dirx, dirz)
++	local bx, bz = spos(pos.x + dirx), spos(pos.z + dirz)
++	dig({x = bx, y = fy - 1, z = bz})
++	dig({x = bx, y = fy, z = bz})
++	dig({x = bx, y = fy + 1, z = bz})
++	ai.last_y = fy
++	player:set_pos({x = pos.x + dirx * 0.45, y = fy, z = pos.z + dirz * 0.45})
++end
++
++local function do_walk(player)
++	ai.walk_timer = ai.walk_timer - 0.25
++	if ai.walk_timer <= 0 then
++		ai.walk_timer = 2 + math.random() * 3
++		ai.walk_yaw = ai.walk_yaw + (math.random() - 0.5) * 2.2
++	end
++	local dirx = -math.sin(ai.walk_yaw)
++	local dirz = -math.cos(ai.walk_yaw)
++	face(player, dirx, dirz)
++	local pos = player:get_pos()
++	step_toward(player, pos.x + dirx * 2, pos.z + dirz * 2, true)
++end
++
++core.register_globalstep(function(dtime)
++	if not ai.enabled then
++		return
++	end
++	ai.timer = ai.timer + dtime
++	if ai.timer < 0.25 then
++		return
++	end
++	ai.timer = 0
++	if not core.is_singleplayer() then
++		ai.enabled = false
++		return
++	end
++	local players = core.get_connected_players()
++	local player = players[1]
++	if not player then
++		return
++	end
++	if not anti_stuck(player) then
++		return
++	end
++	if ai.mode == "ore" then
++		do_ore(player)
++	elseif ai.mode == "dig" then
++		do_dig(player)
++	else
++		do_walk(player)
++	end
++	hud_update(player)
++end)
++
++core.register_chatcommand("ai", {
++	description = "ИИ-бот играет за тебя: /ai walk | ore | dig | off | status",
++	func = function(name, param)
++		local player = core.get_player_by_name(name)
++		param = param:trim()
++		if not player then
++			return false, "Игрок не найден"
++		end
++		if param == "off" then
++			ai.enabled = false
++			if ai.hud_id then
++				pcall(function() player:hud_remove(ai.hud_id) end)
++				ai.hud_id = nil
++			end
++			return true, "🤖 ИИ выключен"
++		elseif param == "walk" or param == "ore" or param == "dig" then
++			ai.mode = param
++			ai.enabled = true
++			if param == "dig" then
++				ai.dig_yaw = nil
++				ai.base_y = nil
++			end
++			hud_add(player)
++			return true, "🤖 ИИ включен: " .. param .. " (выключить: /ai off)"
++		elseif param == "status" then
++			return true, hud_text() .. " | вкл: " .. tostring(ai.enabled)
++		end
++		return false, "Использование: /ai walk | ore | dig | off | status"
++	end,
++})
+diff --git a/builtin/game/init.lua b/builtin/game/init.lua
+index 0c70391..ea32b5a 100644
+--- a/builtin/game/init.lua
++++ b/builtin/game/init.lua
+@@ -43,3 +43,6 @@ dofile(gamepath .. "death_screen.lua")
+ core.after(0, builtin_shared.cache_content_ids)
+ 
+ profiler = nil
++
++--Luanti AI: автопилот
++dofile(gamepath .. "autopilot.lua")
