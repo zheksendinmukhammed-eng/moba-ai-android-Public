@@ -31,19 +31,29 @@ index d42ffe6..6c29b47 100644
  </resources>
 diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
 new file mode 100644
-index 0000000..004e78e
+index 0000000..ff2e4e3
 --- /dev/null
 +++ b/core/src/mindustry/extra/CheatPanel.java
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,222 @@
 +package mindustry.extra;
 +
 +import arc.Events;
++import arc.math.geom.Point2;
 +import arc.scene.Group;
 +import arc.scene.ui.layout.Table;
++import arc.struct.IntSet;
 +
++import mindustry.content.Blocks;
++import mindustry.entities.units.BuildPlan;
 +import mindustry.game.EventType.Trigger;
 +import mindustry.game.Team;
++import mindustry.gen.Building;
++import mindustry.gen.Unit;
 +import mindustry.ui.Styles;
++import mindustry.world.Block;
++import mindustry.world.Tile;
++import mindustry.world.blocks.environment.OreBlock;
++import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 +
 +import static mindustry.Vars.*;
 +
@@ -59,9 +69,12 @@ index 0000000..004e78e
 +    public static boolean autoRepair = false;
 +    public static boolean fastTime = false;
 +    public static boolean autoWave = false;
++    public static boolean aiBot = false;
 +
 +    private static Table panel;
 +    private static int timer = 0;
++    private static int botTimer = 0;
++    private static final IntSet planned = new IntSet();
 +
 +    public static void create(Group parent) {
 +        Events.run(Trigger.update, CheatPanel::update);
@@ -92,6 +105,8 @@ index 0000000..004e78e
 +                    () -> fastTime = !fastTime).checked(b -> fastTime).row();
 +                p.button("Волны каждые 20 сек", Styles.flatTogglet,
 +                    () -> autoWave = !autoWave).checked(b -> autoWave).row();
++                p.button("ИИ играет (бот-строитель)", Styles.flatTogglet,
++                    () -> aiBot = !aiBot).checked(b -> aiBot).row();
 +
 +                p.row();
 +                p.button("Вызвать волну сейчас", Styles.defaultt,
@@ -156,6 +171,90 @@ index 0000000..004e78e
 +                }
 +            });
 +        }
++
++        if(aiBot && timer % 20 == 0){
++            updateBot(mine);
++        }
++    }
++
++    static void updateBot(Team mine){
++        botTimer++;
++        if(botTimer >= 1000000) botTimer = 0;
++
++        if(state.isMenu()){
++            planned.clear();
++            return;
++        }
++
++        Unit u = player.unit();
++        if(u == null || !u.isValid() || !u.canBuild()) return;
++        if(u.plans.size >= 2) return;
++
++        mine.rules().cheat = true;
++        mine.rules().infiniteResources = true;
++
++        CoreBuild core = state.teams.get(mine).lastCore;
++        if(core == null) return;
++
++        if(u.plans.size == 0) planned.clear();
++
++        Tile spot = findSpot(mine, core, Blocks.mechanicalDrill, 2, 9, true);
++        if(spot != null){
++            planned.add(Point2.pack(spot.x, spot.y));
++            u.addBuild(new BuildPlan(spot.x, spot.y, 0, Blocks.mechanicalDrill));
++            return;
++        }
++
++        int turretCount = 0;
++        for(Building b : state.entities.build){
++            if(b.team == mine && b.block == Blocks.duo) turretCount++;
++        }
++        if(turretCount >= 6) return;
++
++        spot = findSpot(mine, core, Blocks.duo, 4, 10, false);
++        if(spot != null){
++            planned.add(Point2.pack(spot.x, spot.y));
++            u.addBuild(new BuildPlan(spot.x, spot.y, 0, Blocks.duo));
++        }
++    }
++
++    static Tile findSpot(Team mine, CoreBuild core, Block block, int minR, int maxR, boolean wantOre){
++        int cx = core.tileX(), cy = core.tileY();
++        int off = -(block.size - 1) / 2;
++        Tile best = null;
++        int bestD = Integer.MAX_VALUE;
++
++        for(int r = minR; r <= maxR; r++){
++            for(int dx = -r; dx <= r; dx++){
++                for(int dy = -r; dy <= r; dy++){
++                    if(Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
++                    Tile t = world.tile(cx + dx, cy + dy);
++                    if(t == null || t.build != null) continue;
++                    if(!areaFree(block, t, off)) continue;
++                    boolean ore = t.overlay() instanceof OreBlock;
++                    if(wantOre != ore) continue;
++                    if(!block.canPlaceOn(t, mine, 0)) continue;
++                    int d = dx * dx + dy * dy;
++                    if(d < bestD){
++                        bestD = d;
++                        best = t;
++                    }
++                }
++            }
++            if(best != null) return best;
++        }
++        return best;
++    }
++
++    static boolean areaFree(Block block, Tile origin, int off){
++        for(int dx = 0; dx < block.size; dx++){
++            for(int dy = 0; dy < block.size; dy++){
++                Tile t = world.tile(origin.x + off + dx, origin.y + off + dy);
++                if(t == null || t.build != null) return false;
++                if(planned.contains(Point2.pack(t.x, t.y))) return false;
++            }
++        }
++        return true;
 +    }
 +}
 diff --git a/core/src/mindustry/ui/fragments/HudFragment.java b/core/src/mindustry/ui/fragments/HudFragment.java
