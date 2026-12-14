@@ -1,5 +1,5 @@
 diff --git a/android/build.gradle b/android/build.gradle
-index baac8e6..d6ba778 100644
+index baac8e6..f6917b1 100644
 --- a/android/build.gradle
 +++ b/android/build.gradle
 @@ -59,7 +59,7 @@ android{
@@ -19,6 +19,17 @@ index baac8e6..d6ba778 100644
                  storePassword RELEASE_STORE_PASSWORD
                  keyAlias RELEASE_KEY_ALIAS
                  keyPassword RELEASE_KEY_PASSWORD
+@@ -105,8 +106,8 @@ android{
+             //WHY THE HELL ARE DEFAULT INTERFACES NOT BEING DESUGARED? WHY DID UPDATING AGP MAKE THIS HAPPEN?
+             //When I ENABLE shrinking, r8 goes and REMOVES ALL DEFAULT INTERFACE CLASSES, which breaks mods. Why?
+             //-keep class mindustry.** { *; } should *keep the classes* - WHY IS R8 REMOVING THEM?
+-            minifyEnabled = true
+-            shrinkResources = true
++            minifyEnabled = false
++            shrinkResources = false
+             proguardFiles("proguard-rules.pro")
+         }
+     }
 @@ -131,14 +132,6 @@ dependencies{
          natives "com.github.Anuken.Arc:natives-freetype-android:$arcHash"
      }
