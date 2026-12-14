@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.PerspectiveCamera
 import com.badlogic.gdx.graphics.g3d.Environment
+import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.ModelBatch
 import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
@@ -39,7 +40,9 @@ class Station(val name: String, val play: String, val pos: Vector3, val rotY: Fl
     }
 }
 
-class Npc(val root: ModelInstance, val head: ModelInstance, val bobPhase: Float, val baseY: Float)
+class NpcPart(val inst: ModelInstance, val base: Vector3)
+
+class Npc(val parts: ArrayList<NpcPart>, val bobPhase: Float)
 
 class CardAnim(val inst: ModelInstance, var from: Vector3, var to: Vector3, var t: Float, val dur: Float, var hold: Boolean = true)
 
@@ -202,6 +205,10 @@ class World : ApplicationAdapter() {
 
         Gdx.input.inputProcessor = object : com.badlogic.gdx.InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (state == 2) {
+                    tapAction()
+                    return true
+                }
                 if (state != 0) return false
                 if (screenX < Gdx.graphics.width / 2) {
                     if (movePointer == -1) {
@@ -279,17 +286,84 @@ class World : ApplicationAdapter() {
         addStatic(rug)
     }
 
-    private fun makeNpc(x: Float, y: Float, z: Float, suit: Color, rotY: Float): Npc {
-        val stool = ModelInstance(Mesh3D.cylinder(0.26f, 0.62f, Color(0.2f, 0.16f, 0.1f, 1f), 20))
-        stool.transform.setToTranslation(x, 0.31f, z)
-        addStatic(stool)
-        val torso = ModelInstance(Mesh3D.cylinder(0.23f, 0.62f, suit, 20))
-        torso.transform.setToTranslation(x, y, z)
-        torso.transform.rotate(Vector3.Y, rotY)
-        val head = ModelInstance(Mesh3D.sphere(0.17f, Color(0.87f, 0.68f, 0.52f, 1f)))
-        head.transform.setToTranslation(x, y + 0.48f, z)
-        npcs.add(Npc(torso, head, Random.nextFloat() * 6.28f, y))
-        return Npc(torso, head, 0f, y)
+    private val skins = arrayOf(
+        Color(0.90f, 0.72f, 0.58f, 1f),
+        Color(0.78f, 0.58f, 0.42f, 1f),
+        Color(0.58f, 0.41f, 0.27f, 1f),
+        Color(0.42f, 0.29f, 0.19f, 1f)
+    )
+    private val hairs = arrayOf(
+        Color(0.12f, 0.08f, 0.05f, 1f),
+        Color(0.35f, 0.22f, 0.10f, 1f),
+        Color(0.78f, 0.68f, 0.32f, 1f),
+        Color(0.45f, 0.45f, 0.48f, 1f),
+        Color(0.55f, 0.30f, 0.12f, 1f)
+    )
+
+    private fun part(parts: ArrayList<NpcPart>, x: Float, z: Float, rotY: Float,
+                     lx: Float, ly: Float, lz: Float, model: Model): ModelInstance {
+        val off = Vector3(lx, ly, lz).rot(Matrix4().rotate(Vector3.Y, rotY))
+        val inst = ModelInstance(model)
+        inst.transform.setToTranslation(x + off.x, off.y, z + off.z)
+        inst.transform.rotate(Vector3.Y, rotY)
+        parts.add(NpcPart(inst, Vector3(x + off.x, off.y, z + off.z)))
+        return inst
+    }
+
+    private fun makeNpc(x: Float, z: Float, rotY: Float, suit: Color, dealer: Boolean = false) {
+        val parts = ArrayList<NpcPart>()
+        val skin = skins[Random.nextInt(skins.size)]
+        val hair = hairs[Random.nextInt(hairs.size)]
+        val female = !dealer && Random.nextInt(100) < 35
+        val pants = Color(0.13f, 0.14f, 0.20f, 1f)
+        val shoe = Color(0.07f, 0.06f, 0.08f, 1f)
+        if (dealer) {
+            part(parts, x, z, rotY, 0f, 0.95f, 0f, Mesh3D.cylinder(0.21f, 0.58f, suit, 16))
+            part(parts, x, z, rotY, 0f, 1.13f, 0.17f, Mesh3D.box(0.11f, 0.05f, 0.03f, Color(0.78f, 0.10f, 0.14f, 1f)))
+            part(parts, x, z, rotY, -0.10f, 0.34f, 0f, Mesh3D.cylinder(0.07f, 0.62f, pants, 12))
+            part(parts, x, z, rotY, 0.10f, 0.34f, 0f, Mesh3D.cylinder(0.07f, 0.62f, pants, 12))
+            part(parts, x, z, rotY, -0.10f, 0.03f, 0.06f, Mesh3D.box(0.10f, 0.06f, 0.20f, shoe))
+            part(parts, x, z, rotY, 0.10f, 0.03f, 0.06f, Mesh3D.box(0.10f, 0.06f, 0.20f, shoe))
+            val la = part(parts, x, z, rotY, -0.24f, 0.86f, 0.06f, Mesh3D.cylinder(0.05f, 0.42f, suit, 10))
+            la.transform.rotate(Vector3.X, 28f)
+            val ra = part(parts, x, z, rotY, 0.24f, 0.86f, 0.06f, Mesh3D.cylinder(0.05f, 0.42f, suit, 10))
+            ra.transform.rotate(Vector3.X, 28f)
+            part(parts, x, z, rotY, -0.26f, 0.70f, 0.24f, Mesh3D.sphere(0.055f, skin))
+            part(parts, x, z, rotY, 0.26f, 0.70f, 0.24f, Mesh3D.sphere(0.055f, skin))
+            part(parts, x, z, rotY, 0f, 1.20f, 0f, Mesh3D.cylinder(0.06f, 0.08f, skin, 10))
+            part(parts, x, z, rotY, 0f, 1.33f, 0f, Mesh3D.sphere(0.145f, skin))
+            val hr = part(parts, x, z, rotY, 0f, 1.365f, -0.02f, Mesh3D.sphere(0.15f, hair))
+            hr.transform.scale(1f, 0.7f, 1f)
+        } else {
+            part(parts, x, z, rotY, 0f, 0.275f, 0f, Mesh3D.cylinder(0.26f, 0.55f, Color(0.20f, 0.16f, 0.10f, 1f), 16))
+            part(parts, x, z, rotY, 0f, 0.57f, 0f, Mesh3D.cylinder(0.26f, 0.05f, Color(0.30f, 0.24f, 0.15f, 1f), 16))
+            part(parts, x, z, rotY, -0.09f, 0.175f, 0.24f, Mesh3D.box(0.09f, 0.35f, 0.09f, pants))
+            part(parts, x, z, rotY, 0.09f, 0.175f, 0.24f, Mesh3D.box(0.09f, 0.35f, 0.09f, pants))
+            part(parts, x, z, rotY, -0.09f, 0.60f, 0.17f, Mesh3D.box(0.13f, 0.11f, 0.36f, pants))
+            part(parts, x, z, rotY, 0.09f, 0.60f, 0.17f, Mesh3D.box(0.13f, 0.11f, 0.36f, pants))
+            part(parts, x, z, rotY, -0.09f, 0.03f, 0.34f, Mesh3D.box(0.09f, 0.06f, 0.16f, shoe))
+            part(parts, x, z, rotY, 0.09f, 0.03f, 0.34f, Mesh3D.box(0.09f, 0.06f, 0.16f, shoe))
+            if (female) {
+                part(parts, x, z, rotY, 0f, 0.84f, 0f, Mesh3D.cylinder(0.17f, 0.50f, suit, 16))
+                part(parts, x, z, rotY, 0f, 0.50f, 0f, Mesh3D.cylinder(0.27f, 0.36f, suit, 16))
+            } else {
+                part(parts, x, z, rotY, 0f, 0.90f, 0f, Mesh3D.cylinder(0.20f, 0.50f, suit, 16))
+            }
+            val la = part(parts, x, z, rotY, -0.22f, 0.86f, 0.05f, Mesh3D.cylinder(0.048f, 0.40f, suit, 10))
+            la.transform.rotate(Vector3.X, 32f)
+            val ra = part(parts, x, z, rotY, 0.22f, 0.86f, 0.05f, Mesh3D.cylinder(0.048f, 0.40f, suit, 10))
+            ra.transform.rotate(Vector3.X, 32f)
+            part(parts, x, z, rotY, -0.24f, 0.73f, 0.22f, Mesh3D.sphere(0.05f, skin))
+            part(parts, x, z, rotY, 0.24f, 0.73f, 0.22f, Mesh3D.sphere(0.05f, skin))
+            part(parts, x, z, rotY, 0f, 1.16f, 0f, Mesh3D.cylinder(0.055f, 0.08f, skin, 10))
+            part(parts, x, z, rotY, 0f, 1.30f, 0f, Mesh3D.sphere(0.14f, skin))
+            val hr = part(parts, x, z, rotY, 0f, 1.335f, -0.02f, Mesh3D.sphere(0.145f, hair))
+            hr.transform.scale(1f, 0.72f, 1f)
+            if (female) {
+                part(parts, x, z, rotY, 0f, 1.16f, -0.09f, Mesh3D.box(0.19f, 0.30f, 0.09f, hair))
+            }
+        }
+        npcs.add(Npc(parts, Random.nextFloat() * 6.28f))
     }
 
     private fun buildRoulette() {
@@ -300,7 +374,7 @@ class World : ApplicationAdapter() {
         addStatic(ped)
         wheel = ModelInstance(Mesh3D.wheel())
         ball = ModelInstance(Mesh3D.sphere(0.095f, Color(0.95f, 0.95f, 0.95f, 1f)))
-        makeNpc(2.2f, 1.0f, -6.6f, Color(0.5f, 0.1f, 0.12f, 1f), 30f)
+        makeNpc(2.2f, -6.6f, -54f, Color(0.5f, 0.1f, 0.12f, 1f))
     }
 
     private fun buildBlackjack() {
@@ -315,9 +389,9 @@ class World : ApplicationAdapter() {
         val shoe = ModelInstance(Mesh3D.boxTex(0.42f, 0.1f, 0.6f, Tex3D.cardTexture(2, 0, true)))
         shoe.transform.setToTranslation(1.3f, 1.02f, 3.8f)
         addStatic(shoe)
-        makeNpc(0f, 1.28f, 3.2f, Color(0.85f, 0.85f, 0.9f, 1f), 0f)
-        makeNpc(-1.2f, 1.28f, 3.4f, Color(0.15f, 0.25f, 0.5f, 1f), 0f)
-        makeNpc(1.2f, 1.28f, 3.4f, Color(0.3f, 0.15f, 0.45f, 1f), 0f)
+        makeNpc(0f, 3.2f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
+        makeNpc(-1.2f, 3.4f, 0f, Color(0.15f, 0.25f, 0.5f, 1f))
+        makeNpc(1.2f, 3.4f, 0f, Color(0.3f, 0.15f, 0.45f, 1f))
     }
 
     private fun buildPoker() {
@@ -329,9 +403,9 @@ class World : ApplicationAdapter() {
         val top = ModelInstance(Mesh3D.cylinderTex(1.5f, 0.1f, Tex3D.feltTexture(), 48))
         top.transform.setToTranslation(-6.5f, 0.90f, 0.5f)
         addStatic(top)
-        makeNpc(-7.9f, 1.28f, -0.7f, Color(0.5f, 0.35f, 0.1f, 1f), 45f)
-        makeNpc(-5.1f, 1.28f, -0.7f, Color(0.1f, 0.4f, 0.35f, 1f), -45f)
-        makeNpc(-6.5f, 1.28f, 1.9f, Color(0.4f, 0.1f, 0.4f, 1f), 180f)
+        makeNpc(-7.9f, -0.7f, 49f, Color(0.5f, 0.35f, 0.1f, 1f))
+        makeNpc(-5.1f, -0.7f, -49f, Color(0.1f, 0.4f, 0.35f, 1f))
+        makeNpc(-6.5f, 1.9f, 180f, Color(0.4f, 0.1f, 0.4f, 1f))
         for (i in 0 until 3) {
             for (k in 0 until 2) {
                 val cd = ModelInstance(Mesh3D.boxTex(0.36f, 0.012f, 0.52f, Tex3D.cardTexture(2, 0, true)))
@@ -367,7 +441,7 @@ class World : ApplicationAdapter() {
             addStatic(trim)
             val drum = ModelInstance(Mesh3D.cylinderTex(0.26f, 0.62f, drumTex, 36))
             drums.add(drum)
-            makeNpc(5.6f, 1.28f, z - 0.5f, Color(0.2f, 0.3f, 0.2f, 1f), 90f)
+            makeNpc(5.6f, z - 0.5f, 70f, Color(0.2f, 0.3f, 0.2f, 1f))
         }
         drumSpeeds[1] = 1.6f
     }
@@ -398,7 +472,7 @@ class World : ApplicationAdapter() {
         val frame = ModelInstance(Mesh3D.glowBox(3.9f, 2.3f, 0.06f, Color(1f, 0.78f, 0.25f, 1f)))
         frame.transform.setToTranslation(0f, 2.2f, -11.98f)
         addStatic(frame)
-        makeNpc(-1.8f, 1.28f, -9.6f, Color(0.25f, 0.25f, 0.3f, 1f), 20f)
+        makeNpc(-1.8f, -9.6f, 140f, Color(0.25f, 0.25f, 0.3f, 1f))
         updateCrashTexture("x1.00", 0xFF00E5B0.toInt())
     }
 
@@ -416,9 +490,9 @@ class World : ApplicationAdapter() {
         val tb = ModelInstance(Mesh3D.box(3.5f, 0.06f, 0.06f, trim)); tb.transform.setToTranslation(-7.5f, 0.97f, -8.62f); addStatic(tb)
         val tl = ModelInstance(Mesh3D.box(0.06f, 0.06f, 2.34f, trim)); tl.transform.setToTranslation(-9.22f, 0.97f, -7.5f); addStatic(tl)
         val tr = ModelInstance(Mesh3D.box(0.06f, 0.06f, 2.34f, trim)); tr.transform.setToTranslation(-5.78f, 0.97f, -7.5f); addStatic(tr)
-        makeNpc(-7.5f, 1.28f, -8.9f, Color(0.85f, 0.85f, 0.9f, 1f), 0f)
-        makeNpc(-8.9f, 1.28f, -6.3f, Color(0.15f, 0.25f, 0.5f, 1f), 25f)
-        makeNpc(-6.1f, 1.28f, -6.3f, Color(0.4f, 0.1f, 0.4f, 1f), -25f)
+        makeNpc(-7.5f, -8.9f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
+        makeNpc(-8.9f, -6.3f, 130f, Color(0.15f, 0.25f, 0.5f, 1f))
+        makeNpc(-6.1f, -6.3f, -130f, Color(0.4f, 0.1f, 0.4f, 1f))
     }
 
     private fun buildVideoPoker() {
@@ -436,7 +510,7 @@ class World : ApplicationAdapter() {
         vpScreen.transform.setToTranslation(6.55f, 1.45f, 6f)
         vpScreen.transform.rotate(Vector3.Y, -90f)
         addStatic(vpScreen)
-        makeNpc(5.6f, 1.28f, 5.5f, Color(0.3f, 0.2f, 0.1f, 1f), 90f)
+        makeNpc(5.6f, 5.5f, 70f, Color(0.3f, 0.2f, 0.1f, 1f))
         updateVpTexture("J O K E R S  O R  B E T T E R", "СТАВКА 10", 0xFF9FD8FF.toInt())
     }
 
@@ -453,6 +527,43 @@ class World : ApplicationAdapter() {
     }
 
     // ===== public API =====
+
+    fun tapAction() {
+        val play = playStation?.play ?: return
+        when (play) {
+            "roulette" -> {
+                val ctx = Gdx.app as android.content.Context
+                if (Bank3D.balance(ctx) <= 0) Bank3D.add(ctx, 1000)
+                if (spinT < 0f) spinRoulette(50, -1, "", true)
+            }
+            "blackjack" -> when (bjPhase) {
+                0 -> bjDeal()
+                1 -> bjHit()
+                3 -> bjNew()
+                else -> {}
+            }
+            "poker" -> when (pkPhase) {
+                0 -> pokerDeal()
+                1 -> pokerDraw()
+                2 -> pokerNew()
+                else -> {}
+            }
+            "slots" -> slotsSpin()
+            "crash" -> if (crashPhase == 0) crashStart() else if (crashPhase == 1) crashCashout()
+            "baccarat" -> when (bcPhase) {
+                0 -> bcDeal()
+                2 -> bcNew()
+                else -> {}
+            }
+            "videopoker" -> when (vpPhase) {
+                0 -> vpDeal()
+                1 -> vpDraw()
+                2 -> vpNew()
+                else -> {}
+            }
+        }
+        uiDirty = true
+    }
 
     fun walkState(): Boolean = state == 0
 
@@ -1153,8 +1264,7 @@ class World : ApplicationAdapter() {
         batch.begin(cam)
         for (s in statics) batch.render(s, env)
         for (n in npcs) {
-            batch.render(n.root, env)
-            batch.render(n.head, env)
+            for (p in n.parts) batch.render(p.inst, env)
         }
         for (c in bjCards) batch.render(c, env)
         for (c in pkCards) batch.render(c, env)
@@ -1177,11 +1287,10 @@ class World : ApplicationAdapter() {
 
     private fun updateNpcs(dt: Float) {
         for (n in npcs) {
-            val bob = MathUtils.sin(time * 2.2f + n.bobPhase) * 0.03f
-            val t = Vector3()
-            n.root.transform.getTranslation(t)
-            n.root.transform.setTranslation(t.x, n.baseY + bob, t.z)
-            n.head.transform.setTranslation(t.x, n.baseY + 0.48f + bob, t.z)
+            val bob = MathUtils.sin(time * 2.2f + n.bobPhase) * 0.018f
+            for (p in n.parts) {
+                p.inst.transform.setTranslation(p.base.x, p.base.y + bob, p.base.z)
+            }
         }
         showT += dt
         if (showT > 7f) showT = 0f

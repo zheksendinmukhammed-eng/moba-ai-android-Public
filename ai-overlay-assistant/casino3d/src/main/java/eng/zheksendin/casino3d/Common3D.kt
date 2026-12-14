@@ -512,9 +512,14 @@ object Overlay {
         val b = Button(activity)
         b.text = text
         b.setTextColor(0xFFE8C15A.toInt())
-        b.setBackgroundColor(0xFF1B1E27.toInt())
+        b.setBackgroundColor(0xE6222A3A.toInt())
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
+        b.textSize = 12f
+        b.setPadding(10, 2, 10, 2)
+        b.minimumHeight = 0
+        b.minimumWidth = 0
+        b.isClickable = true
         b.setOnClickListener { action() }
         return b
     }
@@ -539,7 +544,7 @@ object Overlay {
         return l
     }
 
-    fun show(activity: android.app.Activity, layout: LinearLayout) {
+    fun show(activity: android.app.Activity, layout: android.view.ViewGroup) {
         activity.addContentView(layout, android.view.ViewGroup.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             android.view.ViewGroup.LayoutParams.MATCH_PARENT))
