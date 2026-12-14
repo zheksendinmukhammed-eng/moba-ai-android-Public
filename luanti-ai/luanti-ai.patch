@@ -24,6 +24,64 @@ index 04b2fbc..ea74b88 100644
  		copy {
  			from "${projRoot}/client/shaders" into "${assetsFolder}/client/shaders"
  		}
+diff --git a/android/app/src/main/java/net/minetest/minetest/MainActivity.java b/android/app/src/main/java/net/minetest/minetest/MainActivity.java
+index d12bedb..4ba03f8 100644
+--- a/android/app/src/main/java/net/minetest/minetest/MainActivity.java
++++ b/android/app/src/main/java/net/minetest/minetest/MainActivity.java
+@@ -106,7 +106,21 @@ public class MainActivity extends AppCompatActivity {
+ 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+ 			createNotificationChannel();
+ 
+-		checkAppVersion();
++		try {
++			checkAppVersion();
++		} catch (Exception e) {
++			Log.w("MainActivity", "checkAppVersion failed", e);
++			Toast.makeText(this, "Startup: " + e, Toast.LENGTH_LONG).show();
++			try {
++				mProgressBar.setVisibility(View.VISIBLE);
++				mProgressBar.setIndeterminate(true);
++				mTextView.setVisibility(View.VISIBLE);
++				Intent intent = new Intent(this, UnzipService.class);
++				startService(intent);
++			} catch (Exception e2) {
++				Toast.makeText(this, "Unzip: " + e2, Toast.LENGTH_LONG).show();
++			}
++		}
+ 	}
+ 
+ 	private void checkAppVersion() {
+diff --git a/android/app/src/main/java/net/minetest/minetest/UnzipService.java b/android/app/src/main/java/net/minetest/minetest/UnzipService.java
+index eca5672..28c8a35 100644
+--- a/android/app/src/main/java/net/minetest/minetest/UnzipService.java
++++ b/android/app/src/main/java/net/minetest/minetest/UnzipService.java
+@@ -88,7 +88,7 @@ public class UnzipService extends IntentService {
+ 
+ 			unzip(notificationBuilder, zipFile, userDataDirectory);
+ 			sendResult(true);
+-		} catch (IOException e) {
++		} catch (Exception e) {
+ 			Log.w("UnzipService", null, e);
+ 			failureMessage = e.getLocalizedMessage();
+ 			sendResult(false);
+diff --git a/android/app/src/main/java/net/minetest/minetest/Utils.java b/android/app/src/main/java/net/minetest/minetest/Utils.java
+index 86ef5e5..3fdbd88 100644
+--- a/android/app/src/main/java/net/minetest/minetest/Utils.java
++++ b/android/app/src/main/java/net/minetest/minetest/Utils.java
+@@ -20,10 +20,9 @@ public class Utils {
+ 
+ 	@NonNull
+ 	public static File getUserDataDirectory(@NonNull Context context) {
+-		File extDir = Objects.requireNonNull(
+-			context.getExternalFilesDir(null),
+-			"Cannot get external file directory"
+-		);
++		File extDir = context.getExternalFilesDir(null);
++		if (extDir == null)
++			extDir = new File(context.getFilesDir(), "external-fallback");
+ 		return createDirs(extDir, "Minetest");
+ 	}
+ 
 diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
 index 8b8bc62..1934309 100644
 --- a/android/app/src/main/res/values/strings.xml
