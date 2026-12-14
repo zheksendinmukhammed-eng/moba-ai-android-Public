@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="Casino AI"
+        android:allowBackup="true"
+        android:hardwareAccelerated="true">
+
+        <activity
+            android:name=".LobbyActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".BlackjackActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".PokerActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".RouletteActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".SlotsActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".CrashActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+    </application>
+
+</manifest>
