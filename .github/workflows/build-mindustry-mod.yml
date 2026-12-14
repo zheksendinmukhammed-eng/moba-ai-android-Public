@@ -1,0 +1,47 @@
+name: Сборка APK — Mindustry MOD
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  apk:
+    name: Mindustry MOD APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Загрузка Mindustry v9
+        run: git clone --depth 1 --branch v9 https://github.com/Anuken/Mindustry.git mindustry-src
+
+      - name: Наложение патча чит-меню
+        run: git -C mindustry-src apply --verbose ../mindustry-mod/mindustry-cheat-v9.patch
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Сборка спрайтов
+        working-directory: mindustry-src
+        run: ./gradlew pack --no-daemon --stacktrace
+
+      - name: Подготовка keystore
+        run: cp mindustry-mod/release.keystore bekeystore.jks
+
+      - name: Сборка подписанного APK
+        working-directory: mindustry-src
+        run: |
+          ./gradlew android:assembleRelease --no-daemon --stacktrace
+        env:
+          CI: "true"
+          keystore_password: ai-overlay-signing-2026
+          keystore_alias: ai-overlay
+          keystore_alias_password: ai-overlay-signing-2026
+
+      - name: Загрузка артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: MindustryMod-APK-release-signed
+          path: mindustry-src/android/build/outputs/apk/release/*.apk

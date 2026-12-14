@@ -1,0 +1,421 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index aca42fd..a3133cd 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -7,17 +7,31 @@ android {
+     compileSdk 34
+ 
+     defaultConfig {
+-        applicationId "com.mcclone"
++        applicationId "eng.zheksendin.mccloneai"
+         minSdk 24
+         targetSdk 34
+-        versionCode 1
+-        versionName "1.0"
++        versionCode 2
++        versionName "2.0-AI"
++    }
++
++    signingConfigs {
++        release {
++            def ks = System.getenv("RELEASE_STORE_FILE")
++            if (ks != null) {
++                storeType "PKCS12"
++                storeFile file(ks)
++                storePassword System.getenv("RELEASE_STORE_PASSWORD")
++                keyAlias System.getenv("RELEASE_KEY_ALIAS")
++                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
++            }
++        }
+     }
+ 
+     buildTypes {
+         release {
+             minifyEnabled false
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
++            signingConfig signingConfigs.release
+         }
+     }
+ 
+diff --git a/app/src/main/java/com/mcclone/GameActivity.java b/app/src/main/java/com/mcclone/GameActivity.java
+index 7a83b83..7d38c64 100644
+--- a/app/src/main/java/com/mcclone/GameActivity.java
++++ b/app/src/main/java/com/mcclone/GameActivity.java
+@@ -3,11 +3,19 @@ package com.mcclone;
+ import android.app.Activity;
+ import android.content.SharedPreferences;
+ import android.os.Bundle;
++import android.os.Handler;
++import android.view.Gravity;
+ import android.view.InputDevice;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
++import android.view.View;
+ import android.view.WindowManager;
++import android.widget.Button;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.TextView;
+ import android.opengl.GLSurfaceView;
++import com.mcclone.ai.AutoPlayer;
+ import com.mcclone.input.GamepadHandler;
+ import com.mcclone.input.SoundManager;
+ import com.mcclone.input.VirtualJoystick;
+@@ -54,6 +62,86 @@ public class GameActivity extends Activity {
+         glSurfaceView.setRenderer(renderer);
+         glSurfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+         setContentView(glSurfaceView);
++
++        addAiMenu();
++    }
++
++    private Button aiToggle;
++    private Button aiMode;
++    private TextView aiStatus;
++    private final Handler aiHandler = new Handler();
++
++    private int dp(int v) {
++        return (int) (v * getResources().getDisplayMetrics().density);
++    }
++
++    private Button mkBtn(String text) {
++        Button b = new Button(this);
++        b.setText(text);
++        b.setAllCaps(false);
++        b.setTextSize(11f);
++        b.setTextColor(0xFFFFFFFF);
++        b.setBackgroundColor(0xAA1A1A2E);
++        b.setPadding(dp(8), dp(2), dp(8), dp(2));
++        return b;
++    }
++
++    private void addAiMenu() {
++        LinearLayout box = new LinearLayout(this);
++        box.setOrientation(LinearLayout.VERTICAL);
++
++        aiToggle = mkBtn("🤖 ИИ: ВЫКЛ");
++        aiMode = mkBtn("Режим: 🚶 гулять");
++        aiMode.setVisibility(View.GONE);
++        aiStatus = new TextView(this);
++        aiStatus.setTextSize(10f);
++        aiStatus.setTextColor(0xFF9FE870);
++        aiStatus.setPadding(dp(8), 0, dp(8), dp(2));
++        aiStatus.setShadowLayer(2f, 1f, 1f, 0xFF000000);
++
++        aiToggle.setOnClickListener(v -> {
++            AutoPlayer.setEnabled(!AutoPlayer.enabled);
++            aiToggle.setText(AutoPlayer.enabled ? "🤖 ИИ: ВКЛ" : "🤖 ИИ: ВЫКЛ");
++            aiMode.setVisibility(AutoPlayer.enabled ? View.VISIBLE : View.GONE);
++        });
++        aiMode.setOnClickListener(v -> {
++            AutoPlayer.mode = (AutoPlayer.mode + 1) % 3;
++            aiMode.setText("Режим: " + modeName(AutoPlayer.mode));
++        });
++
++        box.addView(aiToggle);
++        box.addView(aiMode);
++        box.addView(aiStatus);
++
++        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
++            FrameLayout.LayoutParams.WRAP_CONTENT,
++            FrameLayout.LayoutParams.WRAP_CONTENT,
++            Gravity.TOP | Gravity.START);
++        lp.topMargin = dp(8);
++        lp.leftMargin = dp(4);
++        addContentView(box, lp);
++
++        aiHandler.postDelayed(new Runnable() {
++            @Override
++            public void run() {
++                if (aiStatus != null) {
++                    aiStatus.setText(AutoPlayer.enabled
++                        ? AutoPlayer.status + " | ⛏" + AutoPlayer.oresMined
++                        + " | блоки:" + AutoPlayer.blocksMined
++                        + " | ↓" + AutoPlayer.depth + "м"
++                        : "");
++                }
++                aiHandler.postDelayed(this, 400);
++            }
++        }, 400);
++    }
++
++    private String modeName(int m) {
++        switch (m) {
++            case AutoPlayer.MODE_ORES: return "⛏ искать руду";
++            case AutoPlayer.MODE_DIG: return "🕳 копать вниз";
++            default: return "🚶 гулять";
++        }
+     }
+ 
+     @Override
+diff --git a/app/src/main/java/com/mcclone/ai/AutoPlayer.java b/app/src/main/java/com/mcclone/ai/AutoPlayer.java
+new file mode 100644
+index 0000000..132dbfb
+--- /dev/null
++++ b/app/src/main/java/com/mcclone/ai/AutoPlayer.java
+@@ -0,0 +1,198 @@
++package com.mcclone.ai;
++
++import com.mcclone.renderer.Camera;
++import com.mcclone.world.Block;
++import com.mcclone.world.World;
++import java.util.Random;
++
++public class AutoPlayer {
++    public static final int MODE_WANDER = 0;
++    public static final int MODE_ORES = 1;
++    public static final int MODE_DIG = 2;
++
++    public static boolean enabled = false;
++    public static int mode = MODE_WANDER;
++    public static String status = "выключен";
++    public static int oresMined = 0;
++    public static int blocksMined = 0;
++    public static int depth = 0;
++
++    public static float moveX = 0;
++    public static float moveY = 0;
++    public static boolean wantJump = false;
++    public static boolean wantBreak = false;
++
++    private static final Random rnd = new Random();
++    private static float breakCd = 0f;
++    private static float scanCd = 0f;
++    private static float turnCd = 0f;
++    private static float wanderYaw = 0f;
++    private static float digStartY = Float.NaN;
++    private static int[] target = null;
++
++    public static void setEnabled(boolean on) {
++        enabled = on;
++        if (on) {
++            digStartY = Float.NaN;
++            target = null;
++            status = "работает";
++        } else {
++            status = "выключен";
++        }
++    }
++
++    public static void onBlockBroken(int block) {
++        blocksMined++;
++        if (block == Block.COAL_ORE || block == Block.IRON_ORE) oresMined++;
++    }
++
++    public static void update(World w, Camera c, float dt) {
++        wantJump = false;
++        wantBreak = false;
++        moveX = 0;
++        moveY = 0;
++        if (!enabled) return;
++
++        breakCd -= dt;
++        scanCd -= dt;
++        turnCd -= dt;
++
++        if (mode == MODE_ORES) {
++            playOres(w, c, dt);
++        } else if (mode == MODE_DIG) {
++            playDig(w, c, dt);
++        } else {
++            playWander(w, c, dt);
++        }
++    }
++
++    private static void playWander(World w, Camera c, float dt) {
++        status = "гуляю, ломаю пути";
++        if (turnCd <= 0) {
++            wanderYaw = c.yaw + (rnd.nextFloat() - 0.5f) * 100f;
++            turnCd = 1.5f + rnd.nextFloat() * 2f;
++        }
++        aimYaw(c, wanderYaw, dt);
++        aimPitch(c, -6f, dt);
++        moveY = -1;
++        avoid(w, c);
++    }
++
++    private static void playOres(World w, Camera c, float dt) {
++        if (scanCd <= 0) {
++            scanCd = 0.8f;
++            target = findOre(w, c);
++        }
++        if (target == null) {
++            status = "ищу руду...";
++            if (turnCd <= 0) {
++                wanderYaw = c.yaw + (rnd.nextFloat() - 0.5f) * 120f;
++                turnCd = 1.2f + rnd.nextFloat();
++            }
++            aimYaw(c, wanderYaw, dt);
++            aimPitch(c, -10f, dt);
++            moveY = -1;
++            avoid(w, c);
++            return;
++        }
++
++        status = "иду к руде";
++        float dx = target[0] + 0.5f - c.x;
++        float dz = target[2] + 0.5f - c.z;
++        float dy = target[1] - c.y;
++        float dist = (float) Math.sqrt(dx * dx + dz * dz);
++        aimYaw(c, (float) Math.toDegrees(Math.atan2(dx, dz)), dt);
++        aimPitch(c, (float) Math.toDegrees(Math.atan2(dy - 0.2f, Math.max(dist, 0.5f))), dt);
++
++        if (dist > 1.8f || Math.abs(dy) > 2.5f) {
++            moveY = -1;
++            avoid(w, c);
++        } else {
++            status = "копаю руду!";
++            wantBreak = breakNow();
++        }
++    }
++
++    private static void playDig(World w, Camera c, float dt) {
++        status = "копаю вниз";
++        if (Float.isNaN(digStartY)) digStartY = c.y;
++        depth = Math.max(depth, (int) (digStartY - c.y));
++        aimYaw(c, c.yaw, dt);
++        aimPitch(c, -35f, dt);
++        moveY = -1;
++        if (blockedAhead(w, c)) wantBreak = breakNow();
++        if (c.y < 8) {
++            setEnabled(false);
++            status = "дно достигнуто";
++        }
++    }
++
++    private static void avoid(World w, Camera c) {
++        if (blockedAhead(w, c)) {
++            wantBreak = breakNow();
++        } else if (stepUpAhead(w, c)) {
++            wantJump = true;
++        }
++    }
++
++    private static boolean breakNow() {
++        if (breakCd <= 0) {
++            breakCd = 0.25f;
++            return true;
++        }
++        return false;
++    }
++
++    private static void aimYaw(Camera c, float deg, float dt) {
++        float diff = deg - c.yaw;
++        while (diff > 180) diff -= 360;
++        while (diff < -180) diff += 360;
++        c.yaw += diff * Math.min(1f, dt * 10f);
++    }
++
++    private static void aimPitch(Camera c, float deg, float dt) {
++        c.pitch += (deg - c.pitch) * Math.min(1f, dt * 10f);
++    }
++
++    private static boolean blockedAhead(World w, Camera c) {
++        int[] f = frontCell(c);
++        int feetY = (int) (c.y - 1.5f);
++        return w.isSolid(f[0], feetY + 1, f[1]) || w.isSolid(f[0], feetY + 2, f[1]);
++    }
++
++    private static boolean stepUpAhead(World w, Camera c) {
++        int[] f = frontCell(c);
++        int feetY = (int) (c.y - 1.5f);
++        return c.onGround && w.isSolid(f[0], feetY, f[1])
++            && !w.isSolid(f[0], feetY + 1, f[1])
++            && !w.isSolid(f[0], feetY + 2, f[1]);
++    }
++
++    private static int[] frontCell(Camera c) {
++        float fx = c.x + (float) Math.sin(Math.toRadians(c.yaw)) * 1.4f;
++        float fz = c.z + (float) Math.cos(Math.toRadians(c.yaw)) * 1.4f;
++        return new int[]{(int) fx, (int) fz};
++    }
++
++    private static int[] findOre(World w, Camera c) {
++        int px = (int) c.x;
++        int py = (int) c.y;
++        int pz = (int) c.z;
++        int[] best = null;
++        int bestD = Integer.MAX_VALUE;
++        for (int dx = -9; dx <= 9; dx++) {
++            for (int dy = -6; dy <= 6; dy++) {
++                for (int dz = -9; dz <= 9; dz++) {
++                    int b = w.getBlock(px + dx, py + dy, pz + dz);
++                    if (b != Block.COAL_ORE && b != Block.IRON_ORE) continue;
++                    int d = dx * dx + dy * dy + dz * dz;
++                    if (d < bestD) {
++                        bestD = d;
++                        best = new int[]{px + dx, py + dy, pz + dz};
++                    }
++                }
++            }
++        }
++        return best;
++    }
++}
+diff --git a/app/src/main/java/com/mcclone/renderer/GameRenderer.java b/app/src/main/java/com/mcclone/renderer/GameRenderer.java
+index c3d1608..444079f 100644
+--- a/app/src/main/java/com/mcclone/renderer/GameRenderer.java
++++ b/app/src/main/java/com/mcclone/renderer/GameRenderer.java
+@@ -447,15 +447,24 @@ public class GameRenderer implements GLSurfaceView.Renderer {
+     }
+ 
+     private void updateInput(float dt) {
++        com.mcclone.ai.AutoPlayer.update(world, camera, dt);
++
+         float moveX = joystick.getMoveX() + gamepad.getLeftX();
+         float moveY = joystick.getMoveY() + gamepad.getLeftY();
+ 
+         float lookX = touchLook.consumeLookX() + gamepad.getRightX() * 3.0f;
+         float lookY = touchLook.consumeLookY() + gamepad.getRightY() * 3.0f;
+ 
+-        camera.yaw += lookX;
+-        camera.pitch -= lookY;
+-        camera.pitch = Math.max(-89, Math.min(89, camera.pitch));
++        if (!com.mcclone.ai.AutoPlayer.enabled) {
++            camera.yaw += lookX;
++            camera.pitch -= lookY;
++            camera.pitch = Math.max(-89, Math.min(89, camera.pitch));
++        }
++
++        if (com.mcclone.ai.AutoPlayer.enabled) {
++            moveX = com.mcclone.ai.AutoPlayer.moveX;
++            moveY = com.mcclone.ai.AutoPlayer.moveY;
++        }
+ 
+         float speed = 5.5f * dt;
+         float fx = camera.getForwardX();
+@@ -480,13 +489,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
+             camera.z = newZ;
+         }
+ 
+-        boolean jump = touchLook.consumeJump() || gamepad.consumeJump();
++        boolean jump = touchLook.consumeJump() || gamepad.consumeJump()
++            || (com.mcclone.ai.AutoPlayer.enabled && com.mcclone.ai.AutoPlayer.wantJump);
+         if (jump && camera.onGround) {
+             camera.velocityY = 8.5f;
+             camera.onGround = false;
+         }
+ 
+         if (touchLook.consumeBreak() || gamepad.consumeBreak()) breakBlock();
++        if (com.mcclone.ai.AutoPlayer.enabled && com.mcclone.ai.AutoPlayer.wantBreak) breakBlock();
+         if (touchLook.consumePlace() || gamepad.consumePlace()) placeBlock();
+         if (touchLook.consumeCameraSwitch()) camera.cycleMode();
+         if (gamepad.consumeDebugToggle()) debugOverlay.toggle();
+@@ -538,6 +549,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
+                 particles.spawnBlockBreak(bx + 0.5f, by + 0.5f, bz + 0.5f, col[0], col[1], col[2]);
+                 soundManager.playBreakSound();
+                 world.setBlock(bx, by, bz, Block.AIR);
++                com.mcclone.ai.AutoPlayer.onBlockBroken(block);
+                 return;
+             }
+         }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 17ac0eb..550ba6f 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Minecraft Clone</string>
++    <string name="app_name">MC Clone AI</string>
+ </resources>

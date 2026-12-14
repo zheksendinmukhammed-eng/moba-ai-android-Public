@@ -1,0 +1,59 @@
+name: Сборка APK — Luanti AI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "luanti-ai/**"
+      - ".github/workflows/build-luanti-ai.yml"
+
+jobs:
+  apk:
+    name: Luanti AI APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Клон Luanti (5.18.1)
+        run: git clone --depth 1 --branch 5.18.1 https://github.com/luanti-org/luanti.git luanti-src
+
+      - name: Вшивание игры Minetest Game
+        run: |
+          mkdir -p luanti-src/bundle/games
+          git clone --depth 1 https://github.com/luanti-org/minetest_game.git luanti-src/bundle/games/minetest
+
+      - name: Наложение патча ИИ-бота
+        run: git -C luanti-src apply --verbose ../luanti-ai/luanti-ai.patch
+
+      - name: Ключ подписи
+        run: cp luanti-ai/release.keystore /tmp/release.keystore
+
+      - name: local.properties для подписи
+        run: |
+          cat > luanti-src/android/local.properties <<'EOF'
+          keystore=/tmp/release.keystore
+          keystore.password=ai-overlay-signing-2026
+          key=ai-overlay
+          key.password=ai-overlay-signing-2026
+          EOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Зависимости
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gettext
+
+      - name: Сборка подписанного APK
+        working-directory: luanti-src/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assemblerelease --no-daemon --stacktrace
+
+      - name: Загрузка артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: LuantiAI-APK-release-signed
+          path: luanti-src/android/app/build/outputs/apk/release/*.apk

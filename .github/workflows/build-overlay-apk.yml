@@ -29,10 +29,61 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.9"
+      - name: Тесты движка и распознавания доски
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Сборка release-APK (подписанный)
+        run: gradle --no-daemon assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
       - name: Сборка debug-APK
         run: gradle --no-daemon assembleDebug
       - name: Загрузка артефакта
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Overlay-APK-debug
-          path: ai-overlay-assistant/app/build/outputs/apk/debug/*.apk
+          name: AI-Overlay-APK-release-signed
+          path: |
+            ai-overlay-assistant/app/build/outputs/apk/release/*.apk
+            ai-overlay-assistant/app/build/outputs/apk/debug/*.apk
+      - name: Тесты Chess Bot
+        run: gradle --no-daemon :chessbot:testDebugUnitTest
+      - name: Сборка Chess Bot APK (подписанный)
+        run: gradle --no-daemon :chessbot:assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
+      - name: Загрузка артефакта Chess Bot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessBot-APK-release-signed
+          path: ai-overlay-assistant/chessbot/build/outputs/apk/release/*.apk
+      - name: Тесты AI Arena
+        run: gradle --no-daemon :aiarena:testDebugUnitTest
+      - name: Сборка AI Arena APK (подписанный)
+        run: gradle --no-daemon :aiarena:assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
+      - name: Загрузка артефакта AI Arena
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Arena-APK-release-signed
+          path: ai-overlay-assistant/aiarena/build/outputs/apk/release/*.apk
+      - name: Сборка Minicraft AI APK (подписанный)
+        run: gradle --no-daemon :minicraftai:assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
+      - name: Загрузка артефакта Minicraft AI
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinicraftAI-APK-release-signed
+          path: ai-overlay-assistant/minicraftai/build/outputs/apk/release/*.apk

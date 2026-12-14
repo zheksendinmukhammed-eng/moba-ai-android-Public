@@ -90,4 +90,46 @@ object ToolRegistry {
                 JSONArray().put("summary")
             )
         )
+        .put(
+            tool(
+                "open_app",
+                "Открыть приложение по названию (работает всегда, без разрешений)",
+                JSONObject().put("name", JSONObject().put("type", "string")
+                    .put("description", "Название приложения, например: YouTube, Калькулятор, Настройки")),
+                JSONArray().put("name")
+            )
+        )
+        .put(
+            tool(
+                "open_url",
+                "Открыть ссылку в браузере",
+                JSONObject().put("url", JSONObject().put("type", "string")),
+                JSONArray().put("url")
+            )
+        )
+        .put(
+            tool(
+                "open_settings",
+                "Открыть быструю панель настроек поверх экрана: wifi, bluetooth, internet, volume, nfc",
+                JSONObject().put("panel", JSONObject().put("type", "string")
+                    .put("enum", JSONArray().put("wifi").put("bluetooth").put("internet").put("volume").put("nfc"))),
+                JSONArray().put("panel")
+            )
+        )
+        .put(
+            tool(
+                "share_text",
+                "Показать меню отправки текста (в любой мессенджер и т.д.)",
+                JSONObject().put("text", JSONObject().put("type", "string")),
+                JSONArray().put("text")
+            )
+        )
+        .put(
+            tool(
+                "dial",
+                "Открыть звонилку с набранным номером",
+                JSONObject().put("number", JSONObject().put("type", "string")),
+                JSONArray().put("number")
+            )
+        )
 }

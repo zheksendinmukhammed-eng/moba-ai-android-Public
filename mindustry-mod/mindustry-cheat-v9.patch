@@ -1,0 +1,272 @@
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index cb67777..2c28295 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -71,7 +71,7 @@ android{
+         val vcode = props.getProperty("androidBuildCode")?.toInt() ?: 1
+         val versionNameResult = "$versionNumber-$versionType-${buildVersion.replace(" ", "-")}"
+ 
+-        applicationId = "io.anuke.mindustry"
++        applicationId = "eng.zheksendin.mindustrymod"
+         minSdk = 21
+         targetSdk = 36
+ 
+@@ -95,6 +95,7 @@ android{
+         create("release"){
+             if(project.hasProperty("RELEASE_STORE_FILE")){
+                 storeFile = file(project.property("RELEASE_STORE_FILE") as String)
++                storeType = "PKCS12"
+                 storePassword = project.property("RELEASE_STORE_PASSWORD") as String
+                 keyAlias = project.property("RELEASE_KEY_ALIAS") as String
+                 keyPassword = project.property("RELEASE_KEY_PASSWORD") as String
+diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
+index d42ffe6..6c29b47 100644
+--- a/android/res/values/strings.xml
++++ b/android/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Mindustry</string>
++    <string name="app_name">Mindustry MOD</string>
+ </resources>
+diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
+new file mode 100644
+index 0000000..6d90bb4
+--- /dev/null
++++ b/core/src/mindustry/extra/CheatPanel.java
+@@ -0,0 +1,222 @@
++package mindustry.extra;
++
++import arc.Events;
++import arc.math.geom.Point2;
++import arc.scene.Group;
++import arc.scene.ui.layout.Table;
++import arc.struct.IntSet;
++
++import mindustry.content.Blocks;
++import mindustry.entities.units.BuildPlan;
++import mindustry.game.EventType.Trigger;
++import mindustry.game.Team;
++import mindustry.gen.Building;
++import mindustry.gen.Unit;
++import mindustry.ui.Styles;
++import mindustry.world.Block;
++import mindustry.world.Tile;
++import mindustry.world.blocks.environment.OreBlock;
++import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
++
++import static mindustry.Vars.*;
++
++/**
++ * Встроенное чит-меню и авто-защита: бесконечные ресурсы, неуязвимое ядро,
++ * аура смерти вокруг ядра, автопочинка зданий, ускорение времени,
++ * мгновенный вызов волны и зачистка врагов.
++ */
++public class CheatPanel {
++    public static boolean infItems = false;
++    public static boolean godCore = false;
++    public static boolean killAura = false;
++    public static boolean autoRepair = false;
++    public static boolean fastTime = false;
++    public static boolean autoWave = false;
++    public static boolean aiBot = false;
++
++    private static Table panel;
++    private static int timer = 0;
++    private static int botTimer = 0;
++    private static final IntSet planned = new IntSet();
++
++    public static void create(Group parent) {
++        Events.run(Trigger.update, CheatPanel::update);
++
++        parent.fill(t -> {
++            t.top().right();
++            t.table(c -> {
++                c.button("MOD", Styles.defaultt, () -> {
++                    if(panel != null) panel.visible = !panel.visible;
++                }).size(92f, 38f).padTop(2f).padRight(4f);
++            }).top().right();
++        });
++
++        parent.fill(t -> {
++            t.top().right().marginTop(44f).marginRight(2f);
++            panel = t.table(Styles.black6, p -> {
++                p.margin(8f).defaults().padBottom(4f).growX();
++
++                p.button("Ресурсы: бесконечные", Styles.flatTogglet,
++                    () -> infItems = !infItems).checked(b -> infItems).row();
++                p.button("Ядро: неуязвимо", Styles.flatTogglet,
++                    () -> godCore = !godCore).checked(b -> godCore).row();
++                p.button("Аура смерти (бот-защитник)", Styles.flatTogglet,
++                    () -> killAura = !killAura).checked(b -> killAura).row();
++                p.button("Автопочинка зданий", Styles.flatTogglet,
++                    () -> autoRepair = !autoRepair).checked(b -> autoRepair).row();
++                p.button("Ускорение x3", Styles.flatTogglet,
++                    () -> fastTime = !fastTime).checked(b -> fastTime).row();
++                p.button("Волны каждые 20 сек", Styles.flatTogglet,
++                    () -> autoWave = !autoWave).checked(b -> autoWave).row();
++                p.button("ИИ играет (бот-строитель)", Styles.flatTogglet,
++                    () -> aiBot = !aiBot).checked(b -> aiBot).row();
++
++                p.row();
++                p.button("Вызвать волну сейчас", Styles.defaultt,
++                    () -> state.wavetime = 0f).row();
++                p.button("Убить всех врагов", Styles.defaultt, CheatPanel::killAllEnemies);
++            }).top().right().get();
++            panel.visible = false;
++        });
++    }
++
++    static void killAllEnemies() {
++        if(state.isMenu()) return;
++        Team mine = player.team();
++        state.entities.unit.each(u -> {
++            if(u.team != mine) u.kill();
++        });
++    }
++
++    static void update() {
++        if(panel == null) return;
++        if(state.isMenu() || state.isEditor() || player == null || player.team() == null) return;
++        if(!state.isPlaying()) return;
++
++        timer++;
++
++        if(autoWave && state.rules.waves && !state.gameOver){
++            if(state.wavetime > 20f * 60f) state.wavetime = 20f * 60f;
++        }
++
++        Team mine = player.team();
++
++        if(infItems || godCore){
++            state.teams.present.each(td -> {
++                if(td.team != mine) return;
++                td.cores.each(core -> {
++                    if(infItems && core.items != null){
++                        content.items().each(i -> core.items.set(i, 9000));
++                    }
++                    if(godCore){
++                        core.health = core.maxHealth;
++                    }
++                });
++            });
++        }
++
++        if(killAura && timer % 10 == 0){
++            float radius = 14f * 8f;
++            state.entities.unit.each(u -> {
++                if(u.team == mine || u.team == Team.derelict) return;
++                state.teams.get(mine).cores.each(core -> {
++                    if(core.within(u.x, u.y, radius)){
++                        u.damage(40f);
++                    }
++                });
++            });
++        }
++
++        if(autoRepair && timer % 20 == 0){
++            state.entities.build.each(b -> {
++                if(b.team == mine && b.health < b.maxHealth){
++                    b.health = Math.min(b.maxHealth, b.health + 60f);
++                }
++            });
++        }
++
++        if(aiBot && timer % 20 == 0){
++            updateBot(mine);
++        }
++    }
++
++    static void updateBot(Team mine){
++        botTimer++;
++        if(botTimer >= 1000000) botTimer = 0;
++
++        if(state.isMenu()){
++            planned.clear();
++            return;
++        }
++
++        Unit u = player.unit();
++        if(u == null || !u.isValid() || !u.canBuild()) return;
++        if(u.plans.size >= 2) return;
++
++        mine.rules().cheat = true;
++        mine.rules().infiniteResources = true;
++
++        CoreBuild core = state.teams.get(mine).lastCore;
++        if(core == null) return;
++
++        if(u.plans.size == 0) planned.clear();
++
++        Tile spot = findSpot(mine, core, Blocks.mechanicalDrill, 2, 9, true);
++        if(spot != null){
++            planned.add(Point2.pack(spot.x, spot.y));
++            u.addBuild(new BuildPlan(spot.x, spot.y, 0, Blocks.mechanicalDrill));
++            return;
++        }
++
++        int turretCount = 0;
++        for(Building b : state.entities.build){
++            if(b.team == mine && b.block == Blocks.duo) turretCount++;
++        }
++        if(turretCount >= 6) return;
++
++        spot = findSpot(mine, core, Blocks.duo, 4, 10, false);
++        if(spot != null){
++            planned.add(Point2.pack(spot.x, spot.y));
++            u.addBuild(new BuildPlan(spot.x, spot.y, 0, Blocks.duo));
++        }
++    }
++
++    static Tile findSpot(Team mine, CoreBuild core, Block block, int minR, int maxR, boolean wantOre){
++        int cx = core.tileX(), cy = core.tileY();
++        int off = -(block.size - 1) / 2;
++        Tile best = null;
++        int bestD = Integer.MAX_VALUE;
++
++        for(int r = minR; r <= maxR; r++){
++            for(int dx = -r; dx <= r; dx++){
++                for(int dy = -r; dy <= r; dy++){
++                    if(Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
++                    Tile t = state.world.tile(cx + dx, cy + dy);
++                    if(t == null || t.build != null) continue;
++                    if(!areaFree(block, t, off)) continue;
++                    boolean ore = t.overlay() instanceof OreBlock;
++                    if(wantOre != ore) continue;
++                    if(!block.canPlaceOn(t, mine, 0)) continue;
++                    int d = dx * dx + dy * dy;
++                    if(d < bestD){
++                        bestD = d;
++                        best = t;
++                    }
++                }
++            }
++            if(best != null) return best;
++        }
++        return best;
++    }
++
++    static boolean areaFree(Block block, Tile origin, int off){
++        for(int dx = 0; dx < block.size; dx++){
++            for(int dy = 0; dy < block.size; dy++){
++                Tile t = state.world.tile(origin.x + off + dx, origin.y + off + dy);
++                if(t == null || t.build != null) return false;
++                if(planned.contains(Point2.pack(t.x, t.y))) return false;
++            }
++        }
++        return true;
++    }
++}
+diff --git a/core/src/mindustry/ui/fragments/HudFragment.java b/core/src/mindustry/ui/fragments/HudFragment.java
+index 21e7e87..758a193 100644
+--- a/core/src/mindustry/ui/fragments/HudFragment.java
++++ b/core/src/mindustry/ui/fragments/HudFragment.java
+@@ -707,6 +707,8 @@ public class HudFragment{
+             });
+ 
+         blockfrag.build(parent);
++
++        mindustry.extra.CheatPanel.create(parent);
+     }
+ 
+     @Remote(targets = Loc.both, forward = true, called = Loc.both)
