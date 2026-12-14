@@ -78,6 +78,7 @@ public class Game implements Runnable {
 	public boolean pendingTeleport = false;
 	private int playerDeadTime;
 	private int pendingLevelChange;
+	public int getLevelIndex() { return currentLevel; }
 	private int wonTimer = 0;
 	public boolean hasWon = false;
 
@@ -375,6 +376,9 @@ public class Game implements Runnable {
 
 
 	private void renderGui() {
+		if (ai != null && ai.enabled) {
+			Font.draw("ИИ: " + ai.questName(), screen, 2, 2, Color.get(-1, 050, 550, 050));
+		}
 		for (int y = 0; y < 2; y++) {
 			for (int x = 0; x < 20; x++) {
 				screen.render(x * 8, screen.h - 16 + y * 8, 0 + 12 * 32, Color.get(000, 000, 000, 000), 0);
