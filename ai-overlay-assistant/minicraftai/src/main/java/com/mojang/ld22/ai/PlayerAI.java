@@ -10,7 +10,7 @@ import com.mojang.ld22.entity.Chest;
 import com.mojang.ld22.entity.Entity;
 import com.mojang.ld22.entity.Furnace;
 import com.mojang.ld22.entity.Furniture;
-import com.mojang.ld22.entity.FurnitureItem;
+import com.mojang.ld22.item.FurnitureItem;
 import com.mojang.ld22.entity.Inventory;
 import com.mojang.ld22.entity.Mob;
 import com.mojang.ld22.entity.Player;
@@ -126,8 +126,8 @@ public class PlayerAI {
         Player p = game.player;
         if (p == null) return;
 
-        if (game.currentLevel != lastLevelIndex) {
-            lastLevelIndex = game.currentLevel;
+        if (game.getLevelIndex() != lastLevelIndex) {
+            lastLevelIndex = game.getLevelIndex();
             resetTargets();
         }
 
