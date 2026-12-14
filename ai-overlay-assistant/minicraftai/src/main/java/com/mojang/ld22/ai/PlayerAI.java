@@ -321,14 +321,7 @@ public class PlayerAI {
                 targetTileType = null;
                 return;
             }
-            int dx = targetX - p.x;
-            int dy = targetY - p.y;
-            if (dx * dx + dy * dy <= REACH * REACH) {
-                moveToward(in, p, targetX, targetY);
-                clickAttack(in);
-            } else {
-                moveToward(in, p, targetX, targetY);
-            }
+            approachAndAttack(in, p, targetX, targetY, REACH);
             if (stuckTicks > STUCK_LIMIT * 4) targetTileType = null;
         } else {
             wander(in, p);
@@ -553,16 +546,7 @@ public class PlayerAI {
             wander(in, p);
             return;
         }
-        int dx = wizard.x - p.x;
-        int dy = wizard.y - p.y;
-        int d2 = dx * dx + dy * dy;
-        if (d2 <= (REACH + 10) * (REACH + 10)) {
-            releaseAll(in);
-            clickAttack(in);
-        } else {
-            moveToward(in, p, wizard.x, wizard.y);
-            if (attackTimer == 0 && stuckTicks > STUCK_LIMIT) clickAttack(in);
-        }
+        approachAndAttack(in, p, wizard.x, wizard.y, REACH + 10);
     }
 
     private AirWizard findWizard(Player p) {
@@ -661,18 +645,33 @@ public class PlayerAI {
     }
 
     private void chaseAndAttack(InputHandler in, Player p, int tx, int ty) {
-        int dx = tx - p.x;
-        int dy = ty - p.y;
-        if (dx * dx + dy * dy <= REACH * REACH) {
-            releaseAll(in);
-            clickAttack(in);
-        } else {
-            moveToward(in, p, tx, ty);
-            if (attackTimer == 0 && stuckTicks > STUCK_LIMIT) clickAttack(in);
-        }
+        approachAndAttack(in, p, tx, ty, REACH);
         if (stuckTicks > STUCK_LIMIT * 3) {
             resetTargets();
             stuckTicks = 0;
+        }
+    }
+
+    /**
+     * Идём к цели по одной оси за раз (чтобы персонаж смотрел в её сторону),
+     * бьём когда дистанция позволяет. dir меняется даже у стены, поэтому
+     * после подхода удар всегда попадает по цели.
+     */
+    private void approachAndAttack(InputHandler in, Player p, int tx, int ty, int reach) {
+        releaseAll(in);
+        int dx = tx - p.x;
+        int dy = ty - p.y;
+        int adx = Math.abs(dx);
+        int ady = Math.abs(dy);
+        if (adx > 6) {
+            if (dx > 0) in.right.down = true;
+            else in.left.down = true;
+        } else if (ady > 6) {
+            if (dy > 0) in.down.down = true;
+            else in.up.down = true;
+        }
+        if (dx * dx + dy * dy <= reach * reach) {
+            clickAttack(in);
         }
     }
 
