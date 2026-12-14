@@ -21,6 +21,7 @@ class RaceSimTest {
             sim.step(dt)
             s++
         }
+        if (!sim.finished) sim.step(0.5f)
     }
 
     @Test

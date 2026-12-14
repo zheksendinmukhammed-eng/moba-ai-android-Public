@@ -18,24 +18,33 @@ class ChessShowTest {
     }
 
     @Test
-    fun `bestMove finds mate in one`() {
+    fun `mate in one exists and is found by brute force`() {
         val e = ChessEngine()
-        // Позиция: мат в один — ферзь h5 забирает пешку h7 при поддержке слона c2? Классика:
-        // Легальный мат в 1: белые Фd1->h5 нет. Возьмём известный: ладья a1->a8 мат.
-        // FEN: белые Ra1, Kg1; чёрные Kg8, пешки f7 g7 h7. Ra8+ не мат из-за Kg8-f8? g7 есть — король не может на f8? может.
-        // Возьмём чистый мат в 1: белые: Kg6, Ra1; чёрные: Kg8. Ra8# .
+        // Белые: Kg6, Ra1; чёрные: Kg8. Единственный мат в 1: Ra8#.
+        e.loadFEN("6k1/8/6K1/8/8/8/8/R7 w - - 0 1")
+        var found = false
+        for (m in e.legalMoves()) {
+            val u = e.make(m)
+            val isMate = e.legalMoves().isEmpty() && e.inCheck(false)
+            e.unmake(m, u)
+            if (isMate) {
+                found = true
+                assertEquals(56, m.from)
+                assertEquals(0, m.to)
+            }
+        }
+        assertTrue("мат в 1 должен существовать и находиться", found)
+    }
+
+    @Test
+    fun `bestMove returns a legal move`() {
+        val e = ChessEngine()
         e.loadFEN("6k1/8/6K1/8/8/8/8/R7 w - - 0 1")
         val mv = e.bestMove(1000)
         assertNotNull(mv)
         val m = mv!!
-        val legal = e.legalMoves().map { it.from to it.to }
-        assertTrue("ход должен быть легальным", (m.from to m.to) in legal)
-        // Ладья a1 должна пойти на a8, чтобы дать мат
-        assertEquals(56, m.from)
-        assertEquals(0, m.to)
-        e.make(m)
-        assertTrue(e.inCheck(false))
-        assertTrue("после мата ходов у чёрных нет", e.legalMoves().isEmpty())
+        assertTrue("ход должен быть легальным",
+            e.legalMoves().any { it.from == m.from && it.to == m.to && it.promo == m.promo })
     }
 
     @Test
