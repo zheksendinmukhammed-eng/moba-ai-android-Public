@@ -153,11 +153,13 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
             return b
         }
 
-        val aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") {
+        var aiBtn: Button? = null
+        fun toggleAi() {
             aiOn = !aiOn
-            aiBtn.text = if (aiOn) "ИИ: СТАВИТ САМ" else "ИИ: ВЫКЛ"
+            aiBtn?.text = if (aiOn) "ИИ: СТАВИТ САМ" else "ИИ: ВЫКЛ"
             refreshInfo()
         }
+        aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") { toggleAi() }
 
         panel.addView(Overlay.row(this,
             chipBtn("+10", 10) { pending += it },
@@ -169,7 +171,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧЁТ", "even")))
         panel.addView(Overlay.row(this, typeBtn("НЕЧ", "odd"), typeBtn("1-18", "low"), typeBtn("19-36", "high")))
         panel.addView(Overlay.row(this, typeBtn("1-12", "d1"), typeBtn("13-24", "d2"), typeBtn("25-36", "d3")))
-        panel.addView(Overlay.row(this, aiBtn, Overlay.button(this, "КРУТИТЬ") {
+        panel.addView(Overlay.row(this, aiBtn!!, Overlay.button(this, "КРУТИТЬ") {
             var total = pending
             if (total <= 0 && aiOn) total = 50
             if (world.spinRoulette(total, numSel, selType, aiOn)) {
@@ -196,12 +198,14 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         }
         refreshInfo()
 
-        val aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") {
+        var aiBtn: Button? = null
+        fun toggleBjAi() {
             aiOn = !aiOn
             world.bjSetAi(aiOn)
-            aiBtn.text = if (aiOn) "ИИ: ИГРАЕТ ЗА ТЕБЯ" else "ИИ: ВЫКЛ"
+            aiBtn?.text = if (aiOn) "ИИ: ИГРАЕТ ЗА ТЕБЯ" else "ИИ: ВЫКЛ"
             refreshInfo()
         }
+        aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") { toggleBjAi() }
 
         panel.addView(Overlay.row(this,
             chipBtn("10", 10) { bet = it; world.bjSetBet(it) },
@@ -216,7 +220,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
             Overlay.button(this, "ХВАТИТ") { world.bjStand(); refreshPanels() },
             Overlay.button(this, "×2") { world.bjDbl(); refreshPanels() }
         ))
-        panel.addView(Overlay.row(this, aiBtn,
+        panel.addView(Overlay.row(this, aiBtn!!,
             Overlay.button(this, "ЕЩЁ РАЗ") { world.bjNew(); refreshPanels() }, exitBtn()))
 
         root.addView(panel)
@@ -241,11 +245,13 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     private fun buildSlotsPanel(root: LinearLayout) {
         var aiOn = false
         val panel = Overlay.root(this)
-        val aiBtn = Overlay.button(this, "АВТО ИИ: ВЫКЛ") {
+        var aiBtn: Button? = null
+        fun toggleSlotsAi() {
             aiOn = !aiOn
             world.slotsSetAuto(aiOn)
-            aiBtn.text = if (aiOn) "АВТО ИИ: ИГРАЕТ" else "АВТО ИИ: ВЫКЛ"
+            aiBtn?.text = if (aiOn) "АВТО ИИ: ИГРАЕТ" else "АВТО ИИ: ВЫКЛ"
         }
+        aiBtn = Overlay.button(this, "АВТО ИИ: ВЫКЛ") { toggleSlotsAi() }
         panel.addView(Overlay.row(this,
             chipBtn("10", 10) { world.slotsSetBet(it) },
             chipBtn("50", 50) { world.slotsSetBet(it) },
@@ -254,7 +260,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         ))
         panel.addView(Overlay.row(this,
             Overlay.button(this, "СПИН") { if (world.slotsSpin()) refreshPanels() },
-            aiBtn, exitBtn()
+            aiBtn!!, exitBtn()
         ))
         root.addView(panel)
         panel.visibility = android.view.View.GONE
@@ -264,11 +270,13 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     private fun buildCrashPanel(root: LinearLayout) {
         var aiOn = false
         val panel = Overlay.root(this)
-        val aiBtn = Overlay.button(this, world.crashThresholdText()) {
+        var aiBtn: Button? = null
+        fun toggleCrashAi() {
             aiOn = !aiOn
             world.crashSetAi(aiOn)
-            aiBtn.text = if (aiOn) world.crashThresholdText() else "ИИ: ВЫКЛ"
+            aiBtn?.text = if (aiOn) world.crashThresholdText() else "ИИ: ВЫКЛ"
         }
+        aiBtn = Overlay.button(this, world.crashThresholdText()) { toggleCrashAi() }
         panel.addView(Overlay.row(this,
             chipBtn("10", 10) { world.crashSetBet(it) },
             chipBtn("50", 50) { world.crashSetBet(it) },
@@ -278,9 +286,9 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         panel.addView(Overlay.row(this,
             Overlay.button(this, "СТАРТ") { world.crashStart(); refreshPanels() },
             Overlay.button(this, "ЗАБРАТЬ") { world.crashCashout(); refreshPanels() },
-            Overlay.button(this, "ПОРОГ-") { world.crashAdjustThreshold(-0.2); aiBtn.text = if (aiOn) world.crashThresholdText() else aiBtn.text },
-            Overlay.button(this, "ПОРОГ+") { world.crashAdjustThreshold(0.2); aiBtn.text = if (aiOn) world.crashThresholdText() else aiBtn.text },
-            aiBtn, exitBtn()
+            Overlay.button(this, "ПОРОГ-") { world.crashAdjustThreshold(-0.2); if (aiOn) toggleCrashAi() },
+            Overlay.button(this, "ПОРОГ+") { world.crashAdjustThreshold(0.2); if (aiOn) toggleCrashAi() },
+            aiBtn!!, exitBtn()
         ))
         root.addView(panel)
         panel.visibility = android.view.View.GONE

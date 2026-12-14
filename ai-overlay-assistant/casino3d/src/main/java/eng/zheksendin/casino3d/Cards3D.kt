@@ -2,6 +2,12 @@ package eng.zheksendin.casino3d
 
 import kotlin.random.Random
 
+object UIC {
+    val GREEN = 0xFF1FA05A.toInt()
+    val RED = 0xFFD63A3A.toInt()
+    val DARK = 0xFF1B1E27.toInt()
+}
+
 data class Card(val rank: Int, val suit: Int) {
     val suitChar: String
         get() = arrayOf("♠", "♥", "♦", "♣")[suit]
@@ -124,9 +130,9 @@ object Roulette {
     val REDS = setOf(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36)
 
     fun colorOf(n: Int): Int = when {
-        n == 0 -> UI.GREEN
-        n in REDS -> UI.RED
-        else -> UI.DARK
+        n == 0 -> UIC.GREEN
+        n in REDS -> UIC.RED
+        else -> UIC.DARK
     }
 
     fun payout(n: Int, type: String, amt: Long): Long = when (type) {

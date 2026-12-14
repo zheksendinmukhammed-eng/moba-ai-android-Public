@@ -184,8 +184,8 @@ class World : ApplicationAdapter() {
                     moveVec.set(dx, dy)
                     if (moveVec.len() > 160f) moveVec.nor().scl(160f)
                 } else if (pointer == lookPointer) {
-                    yaw += Gdx.input.deltaX(pointer) * 0.22f
-                    pitch -= Gdx.input.deltaY(pointer) * 0.18f
+                    yaw += Gdx.input.getDeltaX(pointer) * 0.22f
+                    pitch -= Gdx.input.getDeltaY(pointer) * 0.18f
                     pitch = MathUtils.clamp(pitch, -55f, 55f)
                 }
                 return true
@@ -298,9 +298,9 @@ class World : ApplicationAdapter() {
     private val symbols = listOf("🍒", "🍋", "🔔", "⭐", "💎", "7")
 
     private fun buildSlots() {
-        val symTex = ArrayList<com.badlogic.gdx.graphics.Texture>()
-        for (s in symbols) symTex.add(Tex3D.symbolTexture(s))
-        val drumTex = makeDrumTexture(symTex)
+        val symBmp = ArrayList<android.graphics.Bitmap>()
+        for (s in symbols) symBmp.add(Tex3D.symbolBitmap(s))
+        val drumTex = makeDrumTexture(symBmp)
         for (i in 0 until 3) {
             val z = -3f + i * 3f
             val st = Station("СЛОТ " + (i + 1), "slots", Vector3(6.8f, 0f, z), -90f, 2.9f, 2.0f)
@@ -317,7 +317,7 @@ class World : ApplicationAdapter() {
         drumSpeeds[1] = 1.6f
     }
 
-    private fun makeDrumTexture(symTex: List<com.badlogic.gdx.graphics.Texture>): com.badlogic.gdx.graphics.Texture {
+    private fun makeDrumTexture(symTex: List<android.graphics.Bitmap>): com.badlogic.gdx.graphics.Texture {
         val w = 128
         val rowH = 128
         val h = rowH * symbols.size
@@ -735,7 +735,6 @@ class World : ApplicationAdapter() {
     fun crashThresholdText(): String = "ИИ ВЫВОД: x" + String.format("%.1f", crashThreshold)
 
     private fun crashMult(): Double = Math.exp(0.30 * crashT)
-}
 
     // ===== card helpers =====
 

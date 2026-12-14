@@ -152,6 +152,20 @@ object Tex3D {
         return tex
     }
 
+    fun symbolBitmap(glyph: String): android.graphics.Bitmap {
+        val w = 128
+        val h = 128
+        return drawBitmap(w, h) { c ->
+            c.drawColor(0xFFF5F0E6.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = 0xFF22252F.toInt()
+            p.textSize = 84f
+            p.textAlign = android.graphics.Paint.Align.CENTER
+            val fm = p.fontMetrics
+            c.drawText(glyph, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
+        }
+    }
+
     fun symbolTexture(glyph: String): Texture {
         val key = "s:" + glyph
         val cached = cache[key]
@@ -248,20 +262,20 @@ object Mesh3D {
             node.translation.set(MathUtils.cos(a) * 0.62f, 0f, MathUtils.sin(a) * 0.62f)
             node.rotation.setFromAxisRad(Vector3.Y, -a)
             val part = mb.part("p" + i, GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(color)))
-            BoxShapeBuilder.build(part.mesh(), 0.56f, 0.09f, 0.26f)
+            BoxShapeBuilder.build(part, 0.56f, 0.09f, 0.26f)
         }
         val rimNode = mb.node()
         rimNode.id = "rim"
         val rimPart = mb.part("rim", GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(Color(0.55f, 0.42f, 0.12f, 1f))))
-        CylinderShapeBuilder.build(rimPart.mesh(), 2.35f, 0.10f, 2.35f, 48)
+        CylinderShapeBuilder.build(rimPart, 2.35f, 0.10f, 2.35f, 48)
         val diskNode = mb.node()
         diskNode.id = "disk"
         val diskPart = mb.part("disk", GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(Color(0.16f, 0.13f, 0.07f, 1f))))
-        CylinderShapeBuilder.build(diskPart.mesh(), 2.15f, 0.06f, 2.15f, 48)
+        CylinderShapeBuilder.build(diskPart, 2.15f, 0.06f, 2.15f, 48)
         val hubNode = mb.node()
         hubNode.id = "hub"
         val hubPart = mb.part("hub", GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(Color(0.75f, 0.60f, 0.20f, 1f))))
-        CylinderShapeBuilder.build(hubPart.mesh(), 0.42f, 0.16f, 0.42f, 32)
+        CylinderShapeBuilder.build(hubPart, 0.42f, 0.16f, 0.42f, 32)
         for (k in 0 until 8) {
             val node = mb.node()
             node.id = "spoke" + k
@@ -269,7 +283,7 @@ object Mesh3D {
             node.translation.set(MathUtils.cos(a) * 0.42f, 0.01f, MathUtils.sin(a) * 0.42f)
             node.rotation.setFromAxisRad(Vector3.Y, -a)
             val part = mb.part("sp" + k, GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(Color(0.85f, 0.70f, 0.28f, 1f))))
-            BoxShapeBuilder.build(part.mesh(), 0.80f, 0.05f, 0.07f)
+            BoxShapeBuilder.build(part, 0.80f, 0.05f, 0.07f)
         }
         val model = mb.end()
         cache[key] = model
