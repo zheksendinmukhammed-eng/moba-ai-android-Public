@@ -46,7 +46,7 @@ class RaceActivity : Activity() {
             view.speed = when (view.speed) {
                 1f -> 2f; 2f -> 4f; else -> 1f
             }
-        }, LinearLayout.LayoutParams().apply { setMargins(12, 0, 0, 0) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(12, 0, 0, 0) })
         root.addView(bar)
         setContentView(root)
     }

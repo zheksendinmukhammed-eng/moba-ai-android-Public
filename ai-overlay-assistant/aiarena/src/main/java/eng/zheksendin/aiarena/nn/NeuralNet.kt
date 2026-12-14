@@ -16,29 +16,26 @@ class NeuralNet(
         require(params.size >= need) { "params: ${params.size} < $need" }
     }
 
-    private val activations = FloatArray(layerSizes.max())
+    private val activations = FloatArray(layerSizes.sum())
 
     fun forward(input: FloatArray): FloatArray {
         System.arraycopy(input, 0, activations, 0, input.size)
         var w = 0
+        var inOff = 0
         for (l in 0 until layerSizes.size - 1) {
             val nIn = layerSizes[l]
             val nOut = layerSizes[l + 1]
-            val srcOffset = if (l == 0) 0 else {
-                var off = 0
-                for (k in 0 until l) off += layerSizes[k]
-                off
-            }
+            val outOff = inOff + nIn
             for (o in 0 until nOut) {
                 var sum = 0f
                 for (i in 0 until nIn) {
-                    sum += activations[srcOffset + i] * params[w++]
+                    sum += activations[inOff + i] * params[w++]
                 }
-                activations[srcOffset + nIn + o] = tanh(sum)
+                activations[outOff + o] = tanh(sum)
             }
+            inOff = outOff
         }
-        val outOffset = activations.size - layerSizes.last()
-        return activations.copyOfRange(outOffset, activations.size)
+        return activations.copyOfRange(activations.size - layerSizes.last(), activations.size)
     }
 
     fun copy(): NeuralNet = NeuralNet(layerSizes, params.copyOf())
