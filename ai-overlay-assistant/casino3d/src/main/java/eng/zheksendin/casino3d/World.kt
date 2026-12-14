@@ -312,12 +312,16 @@ class World : ApplicationAdapter() {
         placeGlb("rugRound", -10.0f, 8.5f, 2.4f, 0f)
         placeGlb("loungeSofa", -11.1f, 8.5f, 1.0f, 90f)
         placeGlb("tableCoffee", -9.6f, 8.5f, 0.45f, 0f)
+        placeGlb("books", -9.6f, 8.5f, 0.12f, 20f, 0.47f)
+        placeGlb("pillow", -11.1f, 7.8f, 0.35f, 80f, 0.42f)
         placeGlb("lampSquareFloor", -11.1f, 10.4f, 1.5f, 0f)
         placeGlb("speaker", -11.1f, 6.6f, 0.8f, 90f)
+        placeGlb("bookcaseOpen", -11.1f, 4.6f, 1.9f, 90f)
         collider(-11.1f, 8.5f, 1.0f)
         collider(-9.6f, 8.5f, 0.5f)
         collider(-11.1f, 10.4f, 0.3f)
         collider(-11.1f, 6.6f, 0.4f)
+        collider(-11.1f, 4.6f, 0.4f)
 
         placeGlb("loungeSofa", 11.1f, -8.5f, 1.0f, -90f)
         placeGlb("tableCoffee", 9.6f, -8.5f, 0.45f, 0f)
@@ -374,6 +378,13 @@ class World : ApplicationAdapter() {
     }
 
     private val glbCache = HashMap<String, Model?>()
+    var glbError: String? = null
+
+    fun modelsStatus(): String {
+        var ok = 0
+        for (v in glbCache.values) if (v != null) ok++
+        return if (glbError == null && ok > 0) "3D-МОДЕЛИ: OK ($ok)" else "3D-МОДЕЛИ: ОШИБКА " + (glbError ?: "нет файлов")
+    }
 
     private fun glb(name: String): Model? {
         if (glbCache.containsKey(name)) return glbCache[name]
@@ -391,6 +402,7 @@ class World : ApplicationAdapter() {
             }
             model
         } catch (t: Throwable) {
+            glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
             null
         }
         glbCache[name] = m
@@ -419,7 +431,9 @@ class World : ApplicationAdapter() {
 
     private val people = arrayOf(
         "character-a", "character-b", "character-c", "character-d", "character-e",
-        "character-f", "character-g", "character-h", "character-i", "character-j"
+        "character-f", "character-g", "character-h", "character-i", "character-j",
+        "character-k", "character-l", "character-m", "character-n", "character-o",
+        "character-p", "character-q", "character-r"
     )
 
     private val decorColliders = ArrayList<Vector3>()

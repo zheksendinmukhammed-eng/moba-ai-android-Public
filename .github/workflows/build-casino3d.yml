@@ -29,12 +29,14 @@ jobs:
         run: |
           BASE=https://raw.githubusercontent.com/shorepine/kenney/main/3d
           DIR=casino3d/src/main/assets/models
-          mkdir -p "$DIR"
+          mkdir -p "$DIR/Textures"
           cd "$DIR"
-          for f in character-a character-b character-c character-d character-e character-f character-g character-h character-i character-j; do
-            curl -fsSL "$BASE/blocky-characters/$f.glb" -o "$f.glb" || true
+          for c in a b c d e f g h i j k l m n o p q r; do
+            curl -fsSL "$BASE/blocky-characters/character-$c.glb" -o "character-$c.glb" || true
+            curl -fsSL "$BASE/blocky-characters/Textures/texture-$c.png" -o "Textures/texture-$c.png" || true
           done
-          for f in tableCrossCloth loungeChair lampRoundFloor lampSquareFloor coatRackStanding pottedPlant plantSmall1 rugRound loungeSofa tableCoffee speaker tableRound chairRounded stoolBar; do
+          curl -fsSL "$BASE/food/Textures/colormap.png" -o "Textures/colormap.png" || true
+          for f in tableCrossCloth loungeChair lampRoundFloor lampSquareFloor coatRackStanding pottedPlant plantSmall1 rugRound loungeSofa tableCoffee speaker tableRound chairRounded stoolBar bookcaseOpen books pillow; do
             curl -fsSL "$BASE/furniture/$f.glb" -o "$f.glb" || true
           done
           for f in cocktail wine-red wine-white soda-glass donut-sprinkles cup-coffee; do
