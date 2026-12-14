@@ -23,7 +23,7 @@ import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.math.collision.BoundingBox
-import net.mgsx.gltf.loaders.glb.GLTFLoader
+import net.mgsx.gltf.loaders.glb.GLBLoader
 import net.mgsx.gltf.scene3d.attributes.PBRColorAttribute
 import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute
 import kotlin.random.Random
@@ -378,7 +378,7 @@ class World : ApplicationAdapter() {
     private fun glb(name: String): Model? {
         if (glbCache.containsKey(name)) return glbCache[name]
         val m: Model? = try {
-            val asset = GLTFLoader().load(Gdx.files.internal("models/" + name + ".glb"))
+            val asset = GLBLoader().load(Gdx.files.internal("models/" + name + ".glb"))
             val model = asset.scene.model
             for (mat in model.materials) {
                 val tex = mat.get(PBRTextureAttribute.BaseColorTexture)
