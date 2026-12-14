@@ -1,0 +1,176 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index baac8e6..675b6c0 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -59,7 +59,7 @@ android{
+         Integer vcode = props['androidBuildCode']?.toInteger() ?: 1
+         def versionNameResult = "$versionNumber-$versionType-${getBuildVersion().replace(" ", "-")}"
+ 
+-        applicationId "io.anuke.mindustry"
++        applicationId "eng.zheksendin.mindustrymod"
+         minSdkVersion 21
+         targetSdkVersion 36
+ 
+@@ -85,6 +85,7 @@ android{
+         release{
+             if(project.hasProperty("RELEASE_STORE_FILE")){
+                 storeFile file(RELEASE_STORE_FILE)
++                storeType "PKCS12"
+                 storePassword RELEASE_STORE_PASSWORD
+                 keyAlias RELEASE_KEY_ALIAS
+                 keyPassword RELEASE_KEY_PASSWORD
+diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
+index d42ffe6..6c29b47 100644
+--- a/android/res/values/strings.xml
++++ b/android/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Mindustry</string>
++    <string name="app_name">Mindustry MOD</string>
+ </resources>
+diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
+new file mode 100644
+index 0000000..3fb1a10
+--- /dev/null
++++ b/core/src/mindustry/extra/CheatPanel.java
+@@ -0,0 +1,126 @@
++package mindustry.extra;
++
++import arc.Core;
++import arc.Events;
++import arc.scene.ui.layout.Table;
++import arc.util.Time;
++import mindustry.Vars;
++import mindustry.game.EventType.Trigger;
++import mindustry.game.Team;
++import mindustry.gen.Groups;
++import mindustry.ui.Styles;
++import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
++
++import static mindustry.Vars.*;
++
++/**
++ * Встроенное чит-меню и авто-защита: бесконечные ресурсы, неуязвимое ядро,
++ * аура смерти вокруг ядра, автопочинка зданий, ускорение времени,
++ * мгновенный вызов волны и зачистка врагов.
++ */
++public class CheatPanel {
++    public static boolean infItems = false;
++    public static boolean godCore = false;
++    public static boolean killAura = false;
++    public static boolean autoRepair = false;
++    public static boolean fastTime = false;
++    public static boolean autoWave = false;
++
++    private static Table panel;
++    private static int timer = 0;
++
++    public static void create(Group parent) {
++        Events.run(Trigger.update, CheatPanel::update);
++
++        parent.fill(t -> {
++            t.top().right();
++            t.table(c -> {
++                c.button("MOD", Styles.defaultt, () -> {
++                    if(panel != null) panel.setVisible(!panel.isVisible());
++                }).size(92f, 38f).padTop(2f).padRight(4f);
++            }).top().right();
++        });
++
++        parent.fill(t -> {
++            t.top().right().marginTop(44f).marginRight(2f);
++            panel = t.table(Styles.black6, p -> {
++                p.margin(8f).defaults().padBottom(4f).growX();
++
++                p.button("Ресурсы: бесконечные", Styles.flatTogglet,
++                    () -> infItems = !infItems).checked(b -> infItems).row();
++                p.button("Ядро: неуязвимо", Styles.flatTogglet,
++                    () -> godCore = !godCore).checked(b -> godCore).row();
++                p.button("Аура смерти (бот-защитник)", Styles.flatTogglet,
++                    () -> killAura = !killAura).checked(b -> killAura).row();
++                p.button("Автопочинка зданий", Styles.flatTogglet,
++                    () -> autoRepair = !autoRepair).checked(b -> autoRepair).row();
++                p.button("Ускорение x3", Styles.flatTogglet,
++                    () -> fastTime = !fastTime).checked(b -> fastTime).row();
++                p.button("Волны каждые 20 сек", Styles.flatTogglet,
++                    () -> autoWave = !autoWave).checked(b -> autoWave).row();
++
++                p.row();
++                p.button("Вызвать волну сейчас", Styles.defaultt,
++                    () -> state.wavetime = 0f).row();
++                p.button("Убить всех врагов", Styles.defaultt, CheatPanel::killAllEnemies);
++            }).top().right();
++            panel.setVisible(false);
++        });
++    }
++
++    static void killAllEnemies() {
++        if(state.isMenu()) return;
++        Team mine = player.team();
++        Groups.unit.each(u -> {
++            if(u.team != mine) u.kill();
++        });
++    }
++
++    static void update() {
++        if(panel == null) return;
++        if(state.isMenu() || state.isEditor() || player == null || player.team() == null) return;
++        if(!state.isPlaying()) return;
++
++        timer++;
++
++        if(autoWave && state.rules.waves && !state.gameOver){
++            if(state.wavetime > 20f * 60f) state.wavetime = 20f * 60f;
++        }
++
++        Team mine = player.team();
++
++        if(infItems || godCore){
++            state.teams.present.each(td -> {
++                if(td.team != mine) return;
++                td.cores.each(core -> {
++                    if(infItems){
++                        content.items().each(i -> core.items.set(i, 9000));
++                    }
++                    if(godCore){
++                        core.health = core.maxHealth;
++                    }
++                });
++            });
++        }
++
++        if(killAura && timer % 10 == 0){
++            float radius = 14f * 8f;
++            Groups.unit.each(u -> {
++                if(u.team == mine || u.team == Team.derelict) return;
++                state.teams.get(mine).cores.each(core -> {
++                    if(core.within(u.x, u.y, radius)){
++                        u.damage(40f);
++                    }
++                });
++            });
++        }
++
++        if(autoRepair && timer % 20 == 0){
++            Groups.build.each(b -> {
++                if(b.team == mine && b.health < b.maxHealth){
++                    b.health = Math.min(b.maxHealth, b.health + 60f);
++                }
++            });
++        }
++    }
++}
+diff --git a/core/src/mindustry/ui/fragments/HudFragment.java b/core/src/mindustry/ui/fragments/HudFragment.java
+index 51f20bc..a78c56b 100644
+--- a/core/src/mindustry/ui/fragments/HudFragment.java
++++ b/core/src/mindustry/ui/fragments/HudFragment.java
+@@ -708,6 +708,8 @@ public class HudFragment{
+             });
+ 
+         blockfrag.build(parent);
++
++        mindustry.extra.CheatPanel.create(parent);
+     }
+ 
+     @Remote(targets = Loc.both, forward = true, called = Loc.both)
