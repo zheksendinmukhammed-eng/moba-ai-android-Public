@@ -36,7 +36,7 @@ jobs:
             curl -fsSL "$BASE/blocky-characters/Textures/texture-$c.png" -o "Textures/texture-$c.png" || true
           done
           curl -fsSL "$BASE/food/Textures/colormap.png" -o "Textures/colormap.png" || true
-          for f in tableCrossCloth loungeChair lampRoundFloor lampSquareFloor coatRackStanding pottedPlant plantSmall1 rugRound loungeSofa tableCoffee speaker tableRound chairRounded stoolBar bookcaseOpen books pillow; do
+          for f in tableCrossCloth loungeChair lampRoundFloor lampSquareFloor coatRackStanding pottedPlant plantSmall1 rugRound loungeSofa tableCoffee speaker tableRound chairRounded stoolBar bookcaseOpen books pillow counter sideboard lampTable fireplace armchair bench shelf wineGlass bottle bowl candle television televisionStand; do
             curl -fsSL "$BASE/furniture/$f.glb" -o "$f.glb" || true
           done
           for f in cocktail wine-red wine-white soda-glass donut-sprinkles cup-coffee; do

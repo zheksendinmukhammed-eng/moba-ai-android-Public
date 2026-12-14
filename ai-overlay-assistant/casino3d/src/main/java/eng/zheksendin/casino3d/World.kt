@@ -41,9 +41,12 @@ class Station(val name: String, val play: String, val pos: Vector3, val rotY: Fl
         matrix.idt()
         matrix.translate(pos.x, pos.y, pos.z)
         matrix.rotate(Vector3.Y, rotY)
-        val back = Vector3(0f, viewHeight, viewBack).rot(Matrix4().rotate(Vector3.Y, rotY))
-        viewPos.set(pos.x + back.x, viewHeight, pos.z + back.z)
-        viewLook.set(pos.x, 0.85f, pos.z)
+        val rot = Matrix4().rotate(Vector3.Y, rotY)
+        val dir = if (viewBack >= 0f) 1f else -1f
+        val back = Vector3(0f, viewHeight * 0.85f, viewBack * 0.72f).rot(rot)
+        viewPos.set(pos.x + back.x, viewHeight * 0.85f, pos.z + back.z)
+        val near = Vector3(0f, 0f, 0.55f * dir).rot(rot)
+        viewLook.set(pos.x + near.x, 0.95f, pos.z + near.z)
     }
 }
 
@@ -236,6 +239,7 @@ class World : ApplicationAdapter() {
         q.add { buildDecorEast() }
         q.add { buildDecorRound() }
         q.add { buildDecorPlants() }
+        q.add { buildDecorRich() }
 
         try { Gdx.graphics.setForegroundFPS(30) } catch (t: Throwable) {}
 
@@ -389,6 +393,91 @@ class World : ApplicationAdapter() {
         collider(-7.4f, -7.4f, 0.3f)
     }
 
+    private fun neonSign(text: String, x: Float, y: Float, z: Float, color: Int) {
+        val tex = Tex3D.textTextureDyn(text, 512, 128, 78f, color, 0xFF12060A.toInt())
+        val sign = ModelInstance(Mesh3D.boxTex(2.4f, 0.6f, 0.08f, tex))
+        sign.transform.setToTranslation(x, y, z)
+        addStatic(sign)
+        val r = ((color shr 16) and 0xFF) / 255f
+        val g = ((color shr 8) and 0xFF) / 255f
+        val b = (color and 0xFF) / 255f
+        val glow = ModelInstance(Mesh3D.glowBox(2.5f, 0.7f, 0.05f, Color(r, g, b, 1f)))
+        glow.transform.setToTranslation(x, y, z + 0.05f)
+        addStatic(glow)
+    }
+
+    private fun painting(x: Float, z: Float, rotY: Float, glyph: String) {
+        val frame = ModelInstance(Mesh3D.box(1.7f, 1.2f, 0.08f, Color(0.45f, 0.32f, 0.10f, 1f)))
+        frame.transform.idt()
+        frame.transform.translate(x, 2.6f, z)
+        frame.transform.rotate(Vector3.Y, rotY)
+        addStatic(frame)
+        val tex = Tex3D.textTextureDyn(glyph, 256, 192, 120f, 0xFFE8C15A.toInt(), 0xFF1A0E14.toInt())
+        val canvas = ModelInstance(Mesh3D.boxTex(1.45f, 0.95f, 0.03f, tex))
+        canvas.transform.idt()
+        canvas.transform.translate(x, 2.6f, z)
+        canvas.transform.rotate(Vector3.Y, rotY)
+        canvas.transform.translate(0f, 0f, 0.03f)
+        addStatic(canvas)
+    }
+
+    private fun buildDecorRich() {
+        placeGlb("counter", 11.1f, 7.5f, 1.05f, -90f)
+        placeGlb("bookcaseOpen", 11.6f, 9.6f, 1.9f, -90f)
+        placeGlb("bookcaseOpen", 11.6f, 5.4f, 1.9f, -90f)
+        placeGlb("books", 11.55f, 9.6f, 0.3f, -90f, 0.62f)
+        placeGlb("speaker", 11.3f, 10.9f, 1.15f, -45f)
+        placeGlb("speaker", -11.3f, 10.9f, 1.15f, 45f)
+        placeGlb("coatRackStanding", -11.4f, 2.6f, 1.75f, 90f)
+        placeGlb("plantSmall1", -9.6f, 8.5f, 0.34f, 0f, 0.5f)
+        placeGlb("books", -9.6f, 8.9f, 0.22f, 20f, 0.5f)
+        placeGlb("stoolBar", 10.1f, 6.4f, 0.78f, -90f)
+        placeGlb("stoolBar", 10.1f, 7.5f, 0.78f, -90f)
+        placeGlb("stoolBar", 10.1f, 8.6f, 0.78f, -90f)
+        placeGlb("sideboard", -11.4f, -3.0f, 0.95f, 90f)
+        placeGlb("bottle", -11.4f, -3.0f, 0.26f, 0f, 0.98f)
+        placeGlb("bowl", -11.4f, -3.4f, 0.18f, 0f, 0.98f)
+        placeGlb("lampTable", 11.4f, -4.5f, 0.6f, 0f)
+        placeGlb("candle", -9.6f, 8.1f, 0.2f, 0f, 0.5f)
+        collider(11.1f, 7.5f, 0.7f)
+        collider(11.6f, 9.6f, 0.4f)
+        collider(11.6f, 5.4f, 0.4f)
+        collider(11.3f, 10.9f, 0.4f)
+        collider(-11.3f, 10.9f, 0.4f)
+        collider(-11.4f, 2.6f, 0.3f)
+        collider(-11.4f, -3.0f, 0.5f)
+        collider(11.4f, -4.5f, 0.3f)
+        collider(10.1f, 6.4f, 0.3f)
+        collider(10.1f, 8.6f, 0.3f)
+
+        val gold = Color(0.75f, 0.58f, 0.16f, 1f)
+        for (px in floatArrayOf(-2.6f, 2.6f)) {
+            val post = ModelInstance(Mesh3D.cylinder(0.06f, 0.95f, gold, 14))
+            post.transform.setToTranslation(px, 0.475f, 11.3f)
+            addStatic(post)
+            val ball = ModelInstance(Mesh3D.glowSphere(0.1f, Color(1f, 0.85f, 0.4f, 1f)))
+            ball.transform.setToTranslation(px, 0.98f, 11.3f)
+            addStatic(ball)
+            collider(px, 11.3f, 0.25f)
+        }
+        val rope = ModelInstance(Mesh3D.box(5.2f, 0.07f, 0.07f, Color(0.55f, 0.08f, 0.12f, 1f)))
+        rope.transform.setToTranslation(0f, 0.85f, 11.3f)
+        addStatic(rope)
+
+        painting(-4.2f, -11.9f, 0f, "♠ ♥")
+        painting(4.2f, -11.9f, 0f, "♦ ♣")
+        painting(-11.9f, 4.5f, 90f, "7 7 7")
+        painting(11.9f, -8.5f, -90f, "$ ¤")
+
+        neonSign("РУЛЕТКА", 0f, 3.4f, -7.6f, 0xFFFFD54F.toInt())
+        neonSign("БЛЭКДЖЕК", 0f, 3.4f, 6.9f, 0xFF7CFFB2.toInt())
+        neonSign("ПОКЕР", -6.5f, 3.3f, -2.3f, 0xFFFF8A80.toInt())
+
+        makeNpc(-4.0f, -10.2f, 20f, Color(0.5f, 0.35f, 0.1f, 1f))
+        makeNpc(3.2f, 9.2f, 160f, Color(0.4f, 0.1f, 0.4f, 1f))
+        makeNpc(-3.0f, 2.0f, -30f, Color(0.1f, 0.4f, 0.35f, 1f))
+    }
+
     private val skins = arrayOf(
         Color(0.90f, 0.72f, 0.58f, 1f),
         Color(0.78f, 0.58f, 0.42f, 1f),
@@ -430,6 +519,11 @@ class World : ApplicationAdapter() {
 
     private fun glb(name: String): Model? {
         if (glbCache.containsKey(name)) return glbCache[name]
+        if (!Gdx.files.internal("models/" + name + ".glb").exists()) {
+            addLog("GLB $name: нет файла (пропущено)")
+            glbCache[name] = null
+            return null
+        }
         val m: Model? = try {
             val asset = GLBLoader().load(Gdx.files.internal("models/" + name + ".glb"))
             val model = asset.scene.model
@@ -612,7 +706,6 @@ class World : ApplicationAdapter() {
             makeNpcFallback(x, z, rotY, suit, dealer)
         }
     }
-
     private fun makeNpcFallback(x: Float, z: Float, rotY: Float, suit: Color, dealer: Boolean) {
         val parts = ArrayList<NpcPart>()
         val skin = skins[Random.nextInt(skins.size)]
@@ -689,7 +782,7 @@ class World : ApplicationAdapter() {
         val top = ModelInstance(Mesh3D.boxTex(3.4f, 0.12f, 2.2f, Tex3D.feltTexture()))
         top.transform.setToTranslation(0f, 0.91f, 4.5f)
         addStatic(top)
-        val shoe = ModelInstance(Mesh3D.boxTex(0.42f, 0.1f, 0.6f, Tex3D.cardTexture(2, 0, true)))
+        val shoe = ModelInstance(Mesh3D.boxTex(0.56f, 0.1f, 0.8f, Tex3D.cardTexture(2, 0, true)))
         shoe.transform.setToTranslation(1.3f, 1.02f, 3.8f)
         addStatic(shoe)
         makeNpc(0f, 3.2f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
@@ -709,11 +802,11 @@ class World : ApplicationAdapter() {
         makeNpc(-5.1f, -0.7f, -49f, Color(0.1f, 0.4f, 0.35f, 1f))
         for (i in 0 until 3) {
             for (k in 0 until 2) {
-                val cd = ModelInstance(Mesh3D.boxTex(0.36f, 0.012f, 0.52f, Tex3D.cardTexture(2, 0, true)))
+                val cd = ModelInstance(Mesh3D.boxTex(0.5f, 0.014f, 0.72f, Tex3D.cardTexture(2, 0, true)))
                 val ang = MathUtils.degreesToRadians * (-45f + i * 45f)
                 val bx = -6.5f + MathUtils.sin(ang) * 0.9f
                 val bz = 0.5f - MathUtils.cos(ang) * 0.9f
-                cd.transform.setToTranslation(bx + k * 0.2f, 0.97f, bz)
+                cd.transform.setToTranslation(bx + k * 0.24f, 0.97f, bz)
                 addStatic(cd)
             }
         }
@@ -1501,14 +1594,14 @@ class World : ApplicationAdapter() {
         bjCards.clear()
         for (i in bjDealer.indices) {
             val faceDown = bjPhase == 1 && i == 1
-            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
-            val p = bjTablePos(-0.6f + i * 0.34f, -0.55f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
+            val p = bjTablePos(-0.75f + i * 0.46f, -0.62f)
             inst.transform.setToTranslation(p.x, p.y, p.z)
             bjCards.add(inst)
         }
         for (i in bjPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
-            val p = bjTablePos(-0.6f + i * 0.34f, 0.6f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
+            val p = bjTablePos(-0.75f + i * 0.46f, 0.68f)
             inst.transform.setToTranslation(p.x, p.y, p.z)
             bjCards.add(inst)
         }
@@ -1518,8 +1611,8 @@ class World : ApplicationAdapter() {
     private fun rebuildPokerCards() {
         pkCards.clear()
         for (i in pkPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.38f, 0.012f, 0.54f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
-            val p = Vector3(-6.5f - 0.8f + i * 0.4f, 0.97f, 1.15f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.5f, 0.014f, 0.72f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
+            val p = Vector3(-6.5f - 0.85f + i * 0.54f, 0.97f, 1.05f)
             inst.transform.setToTranslation(p.x, p.y, p.z)
             pkCards.add(inst)
         }
@@ -1529,13 +1622,13 @@ class World : ApplicationAdapter() {
     private fun rebuildBcCards() {
         bcCards.clear()
         for (i in bcPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bcPlayer[i].rank, bcPlayer[i].suit, false)))
-            inst.transform.setToTranslation(-8.2f + i * 0.42f, 0.99f, -6.9f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcPlayer[i].rank, bcPlayer[i].suit, false)))
+            inst.transform.setToTranslation(-8.3f + i * 0.56f, 0.99f, -6.9f)
             bcCards.add(inst)
         }
         for (i in bcBanker.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bcBanker[i].rank, bcBanker[i].suit, false)))
-            inst.transform.setToTranslation(-8.2f + i * 0.42f, 0.99f, -8.1f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcBanker[i].rank, bcBanker[i].suit, false)))
+            inst.transform.setToTranslation(-8.3f + i * 0.56f, 0.99f, -8.1f)
             bcCards.add(inst)
         }
         uiDirty = true
@@ -1639,10 +1732,10 @@ class World : ApplicationAdapter() {
                             val d = kotlin.math.sqrt(dx * dx + dz * dz)
                             if (d < 0.2f) {
                                 n.target = null
-                                n.waitT = 1.5f + Random.nextFloat() * 3.5f
+                                n.waitT = 0.6f + Random.nextFloat() * 1.8f
                                 playNpcAnim(n, n.idleId)
                             } else {
-                                val sp = 1.1f * dt
+                                val sp = 1.9f * dt
                                 val nx = n.baseX + dx / d * sp
                                 val nz = n.baseZ + dz / d * sp
                                 if (npcBlocked(nx, nz)) {
@@ -1682,7 +1775,7 @@ class World : ApplicationAdapter() {
     private fun spawnShowCard(offsetX: Float) {
         val from = Vector3(1.3f, 1.08f, 3.8f)
         val to = Vector3(offsetX, 1.0f, 5.3f)
-        val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(2, 0, false)))
+        val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(2, 0, false)))
         inst.transform.setToTranslation(from)
         cards.add(inst)
         showCards.add(CardAnim(inst, from, to, 0f, 0.5f))
