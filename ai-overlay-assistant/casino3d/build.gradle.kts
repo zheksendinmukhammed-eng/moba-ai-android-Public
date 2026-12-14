@@ -13,8 +13,8 @@ android {
         applicationId = "eng.zheksendin.casino3d"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "2.7.0"
+        versionCode = 10
+        versionName = "2.8.0"
     }
 
     signingConfigs {

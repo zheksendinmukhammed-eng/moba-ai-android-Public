@@ -1,6 +1,7 @@
 package eng.zheksendin.casino3d
 
 import android.os.Bundle
+import android.graphics.Typeface
 import android.view.Gravity
 import android.widget.Button
 import android.widget.FrameLayout
@@ -15,6 +16,8 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     private lateinit var walkPanel: LinearLayout
     private val gamePanels = HashMap<String, LinearLayout>()
     private lateinit var playBtn: Button
+    private lateinit var logPanel: FrameLayout
+    private lateinit var logText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +102,8 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
         Overlay.show(this, root)
 
+        buildLogConsole(root)
+
         world.onNear = { name, play ->
             runOnUiThread {
                 if (name != null && world.walkState()) {
@@ -113,6 +118,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
         world.onMsg = { text, color ->
             runOnUiThread {
+                world.addLog("MSG: " + text)
                 msg.text = text
                 msg.setTextColor(color)
             }
@@ -174,6 +180,64 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     }
 
     private fun exitBtn(): Button = Overlay.button(this, "В ЗАЛ") { backToHall() }
+
+    private fun buildLogConsole(root: FrameLayout) {
+        logPanel = FrameLayout(this)
+        logPanel.setBackgroundColor(0xF50B0E12.toInt())
+        logPanel.isClickable = true
+        logPanel.visibility = android.view.View.GONE
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        logText = TextView(this)
+        logText.setTextColor(0xFFB9F6CA.toInt())
+        logText.textSize = 8f
+        logText.setPadding(10, 10, 10, 10)
+        logText.movementMethod = android.text.method.ScrollingMovementMethod()
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(logText)
+        col.addView(scroll, LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val copy = Overlay.button(this, "КОПИРОВАТЬ ЛОГ") {
+            try {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("casino3d_log", logText.text))
+                msg.text = "ЛОГ СКОПИРОВАН — ВСТАВЬ В ЧАТ"
+                msg.setTextColor(0xFFB9F6CA.toInt())
+            } catch (t: Throwable) {}
+        }
+        val close = Overlay.button(this, "ЗАКРЫТЬ") { logPanel.visibility = android.view.View.GONE }
+        row.addView(copy, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(close, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        col.addView(row)
+        logPanel.addView(col, FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(logPanel, FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val logBtn = Button(this)
+        logBtn.text = "ЛОГ"
+        logBtn.textSize = 9f
+        logBtn.setTextColor(0xFFE8C15A.toInt())
+        logBtn.setTypeface(Typeface.DEFAULT_BOLD)
+        logBtn.minimumHeight = 0
+        logBtn.minimumWidth = 0
+        logBtn.setPadding(8, 2, 8, 2)
+        logBtn.setOnClickListener {
+            logText.text = world.logLines.joinToString("\n") + "\n\nСТАТУС: " + world.modelsStatus()
+            logText.scrollTo(0, 0)
+            logPanel.visibility = android.view.View.VISIBLE
+        }
+        root.addView(logBtn, FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.END or Gravity.TOP).apply { setMargins(0, 4, 6, 0) })
+    }
 
     private fun chipBtn(t: String, v: Long, fn: (Long) -> Unit): Button {
         return Overlay.button(this, t) {

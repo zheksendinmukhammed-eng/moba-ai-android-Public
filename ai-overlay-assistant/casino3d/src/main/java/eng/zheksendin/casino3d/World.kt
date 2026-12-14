@@ -16,6 +16,8 @@ import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
 import com.badlogic.gdx.graphics.g3d.environment.PointLight
 import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.CylinderShapeBuilder
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
+import com.badlogic.gdx.graphics.g3d.utils.DefaultShaderProvider
+import com.badlogic.gdx.graphics.g3d.shaders.DefaultShader
 import com.badlogic.gdx.graphics.g3d.utils.AnimationController
 import com.badlogic.gdx.graphics.VertexAttributes
 import com.badlogic.gdx.input.GestureDetector
@@ -197,11 +199,14 @@ class World : ApplicationAdapter() {
             createInner()
         } catch (t: Throwable) {
             glbError = "СТАРТ: " + t.javaClass.simpleName + ": " + (t.message ?: "").take(70)
+            addLog("СТАРТ: " + t.javaClass.name + ": " + (t.message ?: ""))
         }
     }
 
     private fun createInner() {
-        batch = ModelBatch()
+        val shCfg = DefaultShader.Config()
+        shCfg.numBones = 64
+        batch = ModelBatch(DefaultShaderProvider(shCfg))
         env = Environment()
         env.set(ColorAttribute.createAmbient(0.55f, 0.53f, 0.58f, 1f))
         env.add(DirectionalLight().set(0.55f, 0.52f, 0.45f, -0.5f, -2f, -0.4f))
@@ -411,6 +416,12 @@ class World : ApplicationAdapter() {
     private val glbCache = HashMap<String, Model?>()
     var glbError: String? = null
 
+    val logLines = ArrayDeque<String>()
+    fun addLog(s: String) {
+        logLines.addLast(s)
+        while (logLines.size > 150) logLines.removeFirst()
+    }
+
     fun modelsStatus(): String {
         var ok = 0
         for (v in glbCache.values) if (v != null) ok++
@@ -434,6 +445,7 @@ class World : ApplicationAdapter() {
             model
         } catch (t: Throwable) {
             glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
+            addLog("GLB $name ОШИБКА: " + t.javaClass.name + ": " + (t.message ?: ""))
             null
         }
         glbCache[name] = m
@@ -499,6 +511,7 @@ class World : ApplicationAdapter() {
             m = model
         } catch (t: Throwable) {
             glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
+            addLog("SOLDIER $tintIdx ОШИБКА: " + t.javaClass.name + ": " + (t.message ?: ""))
         }
         glbCache[name] = m
         return m
@@ -590,10 +603,12 @@ class World : ApplicationAdapter() {
         }
         val inst = placeGlb(people[Random.nextInt(people.size)], x, z, 1.55f, rotY)
         if (inst != null) {
+            addLog("NPC fallback blocky @ $x,$z")
             val parts = ArrayList<NpcPart>()
             parts.add(NpcPart(inst, Vector3(x, 0f, z)))
             npcs.add(Npc(parts, Random.nextFloat() * 6.28f))
         } else {
+            addLog("NPC fallback процедурный @ $x,$z")
             makeNpcFallback(x, z, rotY, suit, dealer)
         }
     }
@@ -1537,6 +1552,8 @@ class World : ApplicationAdapter() {
             val prev = glbError
             if (prev == null || !prev.startsWith("КАДР: ")) {
                 glbError = "КАДР: " + t.javaClass.simpleName + ": " + (t.message ?: "").take(70)
+                addLog("КАДР: " + t.javaClass.name + ": " + (t.message ?: "") + "\n" +
+                    t.stackTrace.take(6).joinToString("\n") { "  at " + it.className + "." + it.methodName + ":" + it.lineNumber })
                 onUi?.invoke()
             }
         }
@@ -1552,6 +1569,7 @@ class World : ApplicationAdapter() {
                     step()
                 } catch (t: Throwable) {
                     glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
+                    addLog("ШАГ ЗАЛА: " + t.javaClass.name + ": " + (t.message ?: ""))
                 }
             } else {
                 for (s in stations) s.bake()
