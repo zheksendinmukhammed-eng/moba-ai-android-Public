@@ -1534,7 +1534,8 @@ class World : ApplicationAdapter() {
         try {
             renderInner()
         } catch (t: Throwable) {
-            if (glbError == null || !glbError.startsWith("КАДР: ")) {
+            val prev = glbError
+            if (prev == null || !prev.startsWith("КАДР: ")) {
                 glbError = "КАДР: " + t.javaClass.simpleName + ": " + (t.message ?: "").take(70)
                 onUi?.invoke()
             }
