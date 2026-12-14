@@ -17,9 +17,6 @@ jobs:
       - name: Наложение патча чит-меню
         run: git -C mindustry-src apply --verbose ../mindustry-mod/mindustry-cheat.patch
 
-      - name: Загрузка Arc
-        run: git clone --depth 1 https://github.com/Anuken/Arc.git Arc
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
