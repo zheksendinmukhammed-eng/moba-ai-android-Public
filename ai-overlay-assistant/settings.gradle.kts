@@ -18,4 +18,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AiOverlayAssistant"
-include(":app", ":chessbot", ":aiarena", ":minicraftai", ":casino")
+include(":app", ":chessbot", ":aiarena", ":minicraftai", ":casino", ":casino3d")

@@ -1,0 +1,39 @@
+name: Сборка APK — Casino 3D
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ai-overlay-assistant/casino3d/**"
+      - "ai-overlay-assistant/settings.gradle.kts"
+      - ".github/workflows/build-casino3d.yml"
+
+jobs:
+  apk:
+    name: Casino 3D APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-overlay-assistant
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Установка Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.9"
+      - name: Сборка подписанного APK
+        run: gradle --no-daemon :casino3d:assembleRelease
+        env:
+          APK_KEYSTORE: ${{ github.workspace }}/ai-overlay-assistant/signing/release.keystore
+          APK_KEY_ALIAS: ai-overlay
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD || 'ai-overlay-signing-2026' }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD || 'ai-overlay-signing-2026' }}
+      - name: Загрузка артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: Casino3D-APK-release-signed
+          path: ai-overlay-assistant/casino3d/build/outputs/apk/release/*.apk

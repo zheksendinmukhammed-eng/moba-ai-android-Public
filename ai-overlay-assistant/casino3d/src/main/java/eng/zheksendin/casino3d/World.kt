@@ -1,0 +1,1090 @@
+package eng.zheksendin.casino3d
+
+import com.badlogic.gdx.ApplicationAdapter
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.PerspectiveCamera
+import com.badlogic.gdx.graphics.g3d.Environment
+import com.badlogic.gdx.graphics.g3d.ModelBatch
+import com.badlogic.gdx.graphics.g3d.ModelInstance
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
+import com.badlogic.gdx.graphics.g3d.attributes.PointLightsAttribute
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
+import com.badlogic.gdx.graphics.g3d.environment.PointLight
+import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.CylinderShapeBuilder
+import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
+import com.badlogic.gdx.graphics.VertexAttributes
+import com.badlogic.gdx.input.GestureDetector
+import com.badlogic.gdx.math.MathUtils
+import com.badlogic.gdx.math.Matrix4
+import com.badlogic.gdx.math.Vector2
+import com.badlogic.gdx.math.Vector3
+import kotlin.random.Random
+
+class Station(val name: String, val play: String, val pos: Vector3, val rotY: Float,
+              val viewBack: Float, val viewHeight: Float) {
+    val matrix = Matrix4()
+    val viewPos = Vector3()
+    val viewLook = Vector3()
+
+    fun bake() {
+        matrix.idt()
+        matrix.translate(pos.x, pos.y, pos.z)
+        matrix.rotate(Vector3.Y, rotY)
+        val back = Vector3(0f, viewHeight, viewBack).rot(Matrix4().rotate(Vector3.Y, rotY))
+        viewPos.set(pos.x + back.x, viewHeight, pos.z + back.z)
+        viewLook.set(pos.x, 0.85f, pos.z)
+    }
+}
+
+class Npc(val root: ModelInstance, val head: ModelInstance, val bobPhase: Float, val baseY: Float)
+
+class CardAnim(val inst: ModelInstance, val from: Vector3, val to: Vector3, var t: Float, val dur: Float, var hold: Boolean = true)
+
+class World : ApplicationAdapter() {
+
+    var onNear: ((String?, String?) -> Unit)? = null
+    var onMsg: ((String, Int) -> Unit)? = null
+    var onState: (() -> Unit)? = null
+
+    private lateinit var cam: PerspectiveCamera
+    private lateinit var batch: ModelBatch
+    private lateinit var env: Environment
+
+    private val statics = ArrayList<ModelInstance>()
+    private val cards = ArrayList<ModelInstance>()
+    private val cardAnims = ArrayList<CardAnim>()
+    private val npcs = ArrayList<Npc>()
+
+    val stations = ArrayList<Station>()
+    private var nearStation: Station? = null
+
+    // camera / walk
+    private val walkPos = Vector3(0f, 0f, 9.5f)
+    private var yaw = 180f
+    private var pitch = 0f
+    private var state = 0 // 0 walk, 1 toTable, 2 play, 3 fromTable
+    private var transT = 0f
+    private var playStation: Station? = null
+    private val camFrom = Vector3()
+    private val lookFrom = Vector3()
+    private val camTo = Vector3()
+    private val lookTo = Vector3()
+    private val lookCur = Vector3(0f, 1.5f, 0f)
+
+    // joystick
+    private var movePointer = -1
+    private var lookPointer = -1
+    private val moveOrigin = Vector2()
+    private val moveVec = Vector2()
+
+    // roulette
+    private lateinit var wheel: ModelInstance
+    private lateinit var ball: ModelInstance
+    private var wheelAngle = 0f
+    private var spinT = -1f
+    private var pocketIndex = 0
+    private var resultNum = 0
+
+    // blackjack
+    private val bjDeck = Deck(6)
+    private val bjPlayer = ArrayList<Card>()
+    private val bjDealer = ArrayList<Card>()
+    private var bjBet = 0L
+    private var bjPhase = 0
+    private var bjTimer = 0f
+    private var bjAi = false
+    var bjMsg = ""
+    var bjWin = 0L
+
+    // poker
+    private val pkDeck = Deck(1)
+    private val pkPlayer = ArrayList<Card>()
+    private val pkBots = arrayOf(ArrayList<Card>(), ArrayList<Card>(), ArrayList<Card>())
+    private var pkPhase = 0
+    var pkMsg = ""
+
+    // slots
+    private val drumAngles = FloatArray(3)
+    private val drumSpeeds = FloatArray(3)
+    private val drumStopAt = FloatArray(3)
+    private val drumTarget = IntArray(3)
+    private var slotsSpinning = false
+    private var slotsTime = 0f
+    private var slotsAuto = false
+    private var slotsAutoTimer = 0f
+    var slotsMsg = ""
+    var slotsBet = 10L
+
+    // crash
+    private lateinit var crashScreen: ModelInstance
+    private var crashTex: com.badlogic.gdx.graphics.Texture? = null
+    private var crashTexTimer = 0f
+    private var crashPhase = 0 // 0 idle, 1 run, 2 boom
+    private var crashT = 0f
+    private var crashAt = 1.0
+    private var crashBet = 10L
+    private var crashAi = false
+    private var crashThreshold = 2.0
+    var crashMsg = "НАЖМИ СТАРТ У ЭКРАНА"
+
+    // npc show timers
+    private var showT = 0f
+
+    private val tmp = Matrix4()
+    private val tmp2 = Matrix4()
+
+    override fun create() {
+        batch = ModelBatch()
+        env = Environment()
+        env.set(ColorAttribute.createAmbient(0.42f, 0.42f, 0.5f, 1f))
+        env.add(DirectionalLight().set(0.5f, 0.48f, 0.42f, -0.5f, -2f, -0.4f))
+        val p1 = PointLight()
+        p1.set(1f, 0.85f, 0.55f, 0f, 4.6f, 0f, 22f)
+        env.add(p1)
+        val p2 = PointLight()
+        p2.set(0.9f, 0.7f, 0.45f, 0f, 4.6f, -6f, 16f)
+        env.add(p2)
+        val p3 = PointLight()
+        p3.set(0.9f, 0.7f, 0.45f, 0f, 4.6f, 5f, 16f)
+        env.add(p3)
+        cam = PerspectiveCamera(60f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
+        cam.near = 0.08f
+        cam.far = 120f
+
+        buildHall()
+        buildRoulette()
+        buildBlackjack()
+        buildPoker()
+        buildSlots()
+        buildCrash()
+        for (s in stations) s.bake()
+
+        Gdx.input.inputProcessor = object : com.badlogic.gdx.InputAdapter() {
+            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (state != 0) return false
+                if (screenX < Gdx.graphics.width / 2) {
+                    if (movePointer == -1) {
+                        movePointer = pointer
+                        moveOrigin.set(screenX.toFloat(), screenY.toFloat())
+                        moveVec.set(0f, 0f)
+                    }
+                } else if (lookPointer == -1) {
+                    lookPointer = pointer
+                }
+                return true
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                if (pointer == movePointer) {
+                    val dx = screenX - moveOrigin.x
+                    val dy = screenY - moveOrigin.y
+                    moveVec.set(dx, dy)
+                    if (moveVec.len() > 160f) moveVec.nor().scl(160f)
+                } else if (pointer == lookPointer) {
+                    yaw += Gdx.input.deltaX(pointer) * 0.22f
+                    pitch -= Gdx.input.deltaY(pointer) * 0.18f
+                    pitch = MathUtils.clamp(pitch, -55f, 55f)
+                }
+                return true
+            }
+
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (pointer == movePointer) {
+                    movePointer = -1
+                    moveVec.set(0f, 0f)
+                }
+                if (pointer == lookPointer) lookPointer = -1
+                return true
+            }
+        }
+    }
+
+    private fun addStatic(inst: ModelInstance) {
+        statics.add(inst)
+    }
+
+    private fun buildHall() {
+        addStatic(ModelInstance(Mesh3D.box(24f, 0.3f, 24f, Color(0.28f, 0.07f, 0.09f, 1f))))
+        val wallC = Color(0.10f, 0.09f, 0.13f, 1f)
+        val n = ModelInstance(Mesh3D.box(24f, 5f, 0.4f, wallC)); n.transform.setToTranslation(0f, 2.5f, -12.2f); addStatic(n)
+        val s = ModelInstance(Mesh3D.box(24f, 5f, 0.4f, wallC)); s.transform.setToTranslation(0f, 2.5f, 12.2f); addStatic(s)
+        val w = ModelInstance(Mesh3D.box(0.4f, 5f, 24f, wallC)); w.transform.setToTranslation(-12.2f, 2.5f, 0f); addStatic(w)
+        val e = ModelInstance(Mesh3D.box(0.4f, 5f, 24f, wallC)); e.transform.setToTranslation(12.2f, 2.5f, 0f); addStatic(e)
+        for (cx in intArrayOf(-8, 8)) {
+            for (cz in intArrayOf(-8, 8)) {
+                val col = ModelInstance(Mesh3D.cylinder(0.45f, 5f, Color(0.16f, 0.13f, 0.09f, 1f), 20))
+                col.transform.setToTranslation(cx.toFloat(), 2.5f, cz.toFloat())
+                addStatic(col)
+                val lamp = ModelInstance(Mesh3D.sphere(0.4f, Color(1f, 0.9f, 0.6f, 1f)))
+                lamp.transform.setToTranslation(cx.toFloat(), 4.7f, cz.toFloat())
+                addStatic(lamp)
+            }
+        }
+        val rug = ModelInstance(Mesh3D.cylinder(3.2f, 0.05f, Color(0.55f, 0.42f, 0.12f, 1f), 48))
+        rug.transform.setToTranslation(0f, 0.18f, -5f)
+        addStatic(rug)
+    }
+
+    private fun makeNpc(x: Float, y: Float, z: Float, suit: Color, rotY: Float): Npc {
+        val stool = ModelInstance(Mesh3D.cylinder(0.26f, 0.62f, Color(0.2f, 0.16f, 0.1f, 1f), 20))
+        stool.transform.setToTranslation(x, 0.31f, z)
+        addStatic(stool)
+        val torso = ModelInstance(Mesh3D.cylinder(0.23f, 0.62f, suit, 20))
+        torso.transform.setToTranslation(x, y, z)
+        torso.transform.rotate(Vector3.Y, rotY)
+        val head = ModelInstance(Mesh3D.sphere(0.17f, Color(0.87f, 0.68f, 0.52f, 1f)))
+        head.transform.setToTranslation(x, y + 0.48f, z)
+        npcs.add(Npc(torso, head, Random.nextFloat() * 6.28f, y))
+        return Npc(torso, head, 0f, y)
+    }
+
+    private fun buildRoulette() {
+        val st = Station("РУЛЕТКА", "roulette", Vector3(0f, 0f, -5f), 0f, 3.6f, 2.6f)
+        stations.add(st)
+        val ped = ModelInstance(Mesh3D.cylinder(1.15f, 0.95f, Color(0.24f, 0.17f, 0.08f, 1f), 32))
+        ped.transform.setToTranslation(0f, 0.475f, -5f)
+        addStatic(ped)
+        wheel = ModelInstance(Mesh3D.wheel())
+        ball = ModelInstance(Mesh3D.sphere(0.095f, Color(0.95f, 0.95f, 0.95f, 1f)))
+        makeNpc(2.2f, 1.0f, -6.6f, Color(0.5f, 0.1f, 0.12f, 1f), 30f)
+    }
+
+    private fun buildBlackjack() {
+        val st = Station("БЛЭКДЖЕК", "blackjack", Vector3(0f, 0f, 4.5f), 0f, 3.4f, 3.1f)
+        stations.add(st)
+        val leg = ModelInstance(Mesh3D.box(1.6f, 0.85f, 0.9f, Color(0.2f, 0.15f, 0.08f, 1f)))
+        leg.transform.setToTranslation(0f, 0.425f, 4.5f)
+        addStatic(leg)
+        val top = ModelInstance(Mesh3D.box(3.4f, 0.12f, 2.2f, Color(0.05f, 0.36f, 0.19f, 1f)))
+        top.transform.setToTranslation(0f, 0.91f, 4.5f)
+        addStatic(top)
+        val shoe = ModelInstance(Mesh3D.boxTex(0.42f, 0.1f, 0.6f, Tex3D.cardTexture(2, 0, true)))
+        shoe.transform.setToTranslation(1.3f, 1.02f, 3.8f)
+        addStatic(shoe)
+        makeNpc(0f, 1.28f, 3.2f, Color(0.85f, 0.85f, 0.9f, 1f), 0f)
+        makeNpc(-1.2f, 1.28f, 3.4f, Color(0.15f, 0.25f, 0.5f, 1f), 0f)
+        makeNpc(1.2f, 1.28f, 3.4f, Color(0.3f, 0.15f, 0.45f, 1f), 0f)
+    }
+
+    private fun buildPoker() {
+        val st = Station("ПОКЕР", "poker", Vector3(-6.5f, 0f, 0.5f), 0f, 3.4f, 3.1f)
+        stations.add(st)
+        val leg = ModelInstance(Mesh3D.cylinder(0.5f, 0.85f, Color(0.2f, 0.15f, 0.08f, 1f), 24))
+        leg.transform.setToTranslation(-6.5f, 0.425f, 0.5f)
+        addStatic(leg)
+        val top = ModelInstance(Mesh3D.cylinder(1.5f, 0.1f, Color(0.05f, 0.33f, 0.18f, 1f), 48))
+        top.transform.setToTranslation(-6.5f, 0.90f, 0.5f)
+        addStatic(top)
+        makeNpc(-7.9f, 1.28f, -0.7f, Color(0.5f, 0.35f, 0.1f, 1f), 45f)
+        makeNpc(-5.1f, 1.28f, -0.7f, Color(0.1f, 0.4f, 0.35f, 1f), -45f)
+        makeNpc(-6.5f, 1.28f, 1.9f, Color(0.4f, 0.1f, 0.4f, 1f), 180f)
+        for (i in 0 until 3) {
+            for (k in 0 until 2) {
+                val cd = ModelInstance(Mesh3D.boxTex(0.36f, 0.012f, 0.52f, Tex3D.cardTexture(2, 0, true)))
+                val ang = MathUtils.degreesToRadians * (-45f + i * 45f)
+                val bx = -6.5f + MathUtils.sin(ang) * 0.9f
+                val bz = 0.5f - MathUtils.cos(ang) * 0.9f
+                cd.transform.setToTranslation(bx + k * 0.2f, 0.97f, bz)
+                addStatic(cd)
+            }
+        }
+    }
+
+    private val slotBodies = ArrayList<ModelInstance>()
+    private val drums = ArrayList<ModelInstance>()
+    private val symbols = listOf("🍒", "🍋", "🔔", "⭐", "💎", "7")
+
+    private fun buildSlots() {
+        val symTex = ArrayList<com.badlogic.gdx.graphics.Texture>()
+        for (s in symbols) symTex.add(Tex3D.symbolTexture(s))
+        val drumTex = makeDrumTexture(symTex)
+        for (i in 0 until 3) {
+            val z = -3f + i * 3f
+            val st = Station("СЛОТ " + (i + 1), "slots", Vector3(6.8f, 0f, z), -90f, 2.9f, 2.0f)
+            stations.add(st)
+            val body = ModelInstance(Mesh3D.box(1.1f, 1.7f, 0.8f, Color(0.35f, 0.08f, 0.2f, 1f)))
+            body.transform.setToTranslation(6.8f, 0.85f, z)
+            body.transform.rotate(Vector3.Y, -90f)
+            addStatic(body)
+            slotBodies.add(body)
+            val drum = ModelInstance(Mesh3D.cylinderTex(0.26f, 0.62f, drumTex, 36))
+            drums.add(drum)
+            makeNpc(5.6f, 1.28f, z - 0.5f, Color(0.2f, 0.3f, 0.2f, 1f), 90f)
+        }
+        drumSpeeds[1] = 1.6f
+    }
+
+    private fun makeDrumTexture(symTex: List<com.badlogic.gdx.graphics.Texture>): com.badlogic.gdx.graphics.Texture {
+        val w = 128
+        val rowH = 128
+        val h = rowH * symbols.size
+        val w2 = 128 * symbols.size
+        val bmp = Tex3D.drawBitmap(w2, rowH) { c ->
+            c.drawColor(0xFFF5F0E6.toInt())
+            for (i in symbols.indices) {
+                val src = symTex[i]
+                c.drawBitmap(src, (i * 128).toFloat(), 0f, null)
+            }
+        }
+        val tex = com.badlogic.gdx.graphics.Texture(Tex3D.bitmapToPixmap(bmp))
+        tex.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear)
+        return tex
+    }
+
+    private fun buildCrash() {
+        val st = Station("КРЭШ", "crash", Vector3(0f, 0f, -10.6f), 0f, 3.2f, 1.9f)
+        stations.add(st)
+        crashScreen = ModelInstance(Mesh3D.box(3.6f, 2.0f, 0.12f, Color(0.05f, 0.06f, 0.1f, 1f)))
+        crashScreen.transform.setToTranslation(0f, 2.2f, -11.9f)
+        addStatic(crashScreen)
+        val frame = ModelInstance(Mesh3D.box(3.9f, 2.3f, 0.06f, Color(0.55f, 0.42f, 0.12f, 1f)))
+        frame.transform.setToTranslation(0f, 2.2f, -11.98f)
+        addStatic(frame)
+        makeNpc(-1.8f, 1.28f, -9.6f, Color(0.25f, 0.25f, 0.3f, 1f), 20f)
+        updateCrashTexture("x1.00", 0xFF00E5B0.toInt())
+    }
+
+    private fun updateCrashTexture(text: String, color: Int) {
+        crashTex?.dispose()
+        crashTex = Tex3D.textTextureDyn(text, 512, 256, 110f, color, 0xFF0A0E1A.toInt())
+        crashScreen.materials.first().set(TextureAttribute.createDiffuse(crashTex))
+    }
+
+    // ===== public API =====
+
+    fun walkState(): Boolean = state == 0
+
+    fun nearestName(): String? = nearStation?.name
+
+    fun enterStation(play: String) {
+        val st = stations.firstOrNull { it.play == play } ?: return
+        playStation = st
+        camFrom.set(cam.position)
+        lookFrom.set(lookCur)
+        camTo.set(st.viewPos)
+        lookTo.set(st.viewLook)
+        transT = 0f
+        state = 1
+        movePointer = -1
+        lookPointer = -1
+        moveVec.set(0f, 0f)
+        if (play == "blackjack") {
+            bjPhase = 0
+            bjMsg = "СТАВЬ И ЖМИ РАЗДАТЬ"
+            bjWin = 0
+        } else if (play == "poker") {
+            pkPhase = 0
+            pkMsg = "СТАВКА 20 — РАЗДАТЬ"
+        } else if (play == "crash") {
+            crashMsg = "НАЖМИ СТАРТ"
+        }
+        onState?.invoke()
+    }
+
+    fun exitStation() {
+        if (state != 2 && state != 1) return
+        camFrom.set(cam.position)
+        lookFrom.set(lookCur)
+        camTo.set(walkPos.x, 1.55f, walkPos.z)
+        lookTo.set(walkPos.x - MathUtils.sin(MathUtils.degreesToRadians * yaw), 1.5f + pitch / 20f,
+            walkPos.z - MathUtils.cos(MathUtils.degreesToRadians * yaw))
+        transT = 0f
+        state = 3
+        onState?.invoke()
+    }
+
+    fun currentPlay(): String? = if (state >= 1) playStation?.play else null
+
+    // roulette api
+    fun spinRoulette(total: Long, numSel: Int, selType: String, aiOn: Boolean): Boolean {
+        val ctx = Gdx.app as android.content.Context
+        val t = total.coerceAtMost(Bank3D.balance(ctx))
+        if (t <= 0 || spinT >= 0f) return false
+        Bank3D.add(ctx, -t)
+        rouletteBets.clear()
+        if (numSel >= 0) {
+            rouletteBets["n" + numSel] = t
+        } else if (aiOn) {
+            val half = t / 2
+            rouletteBets["red"] = half
+            rouletteBets["black"] = t - half
+        } else {
+            rouletteBets[selType] = t
+        }
+        pocketIndex = Random.nextInt(37)
+        resultNum = Roulette.ORDER[pocketIndex]
+        rouletteA0 = wheelAngle
+        rouletteTarget = wheelAngle + 720f + Random.nextFloat() * 180f
+        spinT = 0f
+        return true
+    }
+
+    val rouletteBets = LinkedHashMap<String, Long>()
+
+    // blackjack api
+    fun bjSetBet(v: Long) {
+        bjBet = v
+    }
+
+    fun bjDeal() {
+        val ctx = Gdx.app as android.content.Context
+        if (bjBet > Bank3D.balance(ctx)) bjBet = Bank3D.balance(ctx)
+        if (bjBet <= 0 || bjPhase != 0) return
+        Bank3D.add(ctx, -bjBet)
+        bjPlayer.clear()
+        bjDealer.clear()
+        bjPlayer.add(bjDeck.draw())
+        bjDealer.add(bjDeck.draw())
+        bjPlayer.add(bjDeck.draw())
+        bjDealer.add(bjDeck.draw())
+        bjPhase = 1
+        bjTimer = 0.8f
+        bjMsg = ""
+        bjWin = 0
+        rebuildBjCards()
+    }
+
+    fun bjHit() {
+        if (bjPhase != 1) return
+        bjPlayer.add(bjDeck.draw())
+        rebuildBjCards()
+        if (bjHandValue(bjPlayer) > 21) bjEnd("ПЕРЕБОР — ПРОИГРЫШ", 0)
+    }
+
+    fun bjStand() {
+        if (bjPhase != 1) return
+        bjPhase = 2
+        bjTimer = 0.7f
+    }
+
+    fun bjDbl() {
+        val ctx = Gdx.app as android.content.Context
+        if (bjPhase != 1 || bjPlayer.size != 2 || bjBet > Bank3D.balance(ctx)) return
+        Bank3D.add(ctx, -bjBet)
+        bjBet *= 2
+        bjPlayer.add(bjDeck.draw())
+        rebuildBjCards()
+        if (bjHandValue(bjPlayer) > 21) bjEnd("ПЕРЕБОР — ПРОИГРЫШ", 0) else bjStand()
+    }
+
+    fun bjNew() {
+        bjPhase = 0
+        bjPlayer.clear()
+        bjDealer.clear()
+        rebuildBjCards()
+        bjMsg = "СТАВЬ И ЖМИ РАЗДАТЬ"
+        bjWin = 0
+        val ctx = Gdx.app as android.content.Context
+        if (Bank3D.balance(ctx) <= 0) {
+            Bank3D.add(ctx, 1000)
+            bjMsg = "БОНУС +1000"
+        }
+    }
+
+    private fun bjHandValue(h: List<Card>): Int {
+        var t = 0
+        var aces = 0
+        for (cd in h) {
+            t += cd.blackjackValue()
+            if (cd.rank == 14) aces++
+        }
+        while (t > 21 && aces > 0) {
+            t -= 10
+            aces--
+        }
+        return t
+    }
+
+    private fun bjIsSoft(h: List<Card>): Boolean {
+        var t = 0
+        var aces = 0
+        for (cd in h) {
+            t += cd.blackjackValue()
+            if (cd.rank == 14) aces++
+        }
+        return aces > 0 && t + 10 <= 21
+    }
+
+    private fun bjAiAction(): String {
+        val up = bjDealer[0].blackjackValue()
+        val v = bjHandValue(bjPlayer)
+        val soft = bjIsSoft(bjPlayer)
+        if (soft) {
+            return when {
+                v >= 19 -> "stand"
+                v == 18 -> when {
+                    up in 3..6 -> "double"
+                    up == 2 || up == 7 || up == 8 -> "stand"
+                    else -> "hit"
+                }
+                v >= 15 && up in 4..6 -> "double"
+                else -> "hit"
+            }
+        }
+        return when {
+            v >= 17 -> "stand"
+            v in 13..16 -> if (up in 2..6) "stand" else "hit"
+            v == 12 -> if (up in 4..6) "stand" else "hit"
+            v == 11 -> "double"
+            v == 10 -> if (up in 2..9) "double" else "hit"
+            v == 9 -> if (up in 3..6) "double" else "hit"
+            else -> "hit"
+        }
+    }
+
+    fun bjSetAi(on: Boolean) {
+        bjAi = on
+    }
+
+    private fun bjEnd(text: String, netWin: Long) {
+        bjMsg = text
+        bjWin = netWin
+        bjPhase = 3
+    }
+
+    private fun bjDealerTurn() {
+        while (bjHandValue(bjDealer) < 17) bjDealer.add(bjDeck.draw())
+        rebuildBjCards()
+        val pv = bjHandValue(bjPlayer)
+        val dv = bjHandValue(bjDealer)
+        val pBJ = bjPlayer.size == 2 && pv == 21
+        val dBJ = bjDealer.size == 2 && dv == 21
+        val ctx = Gdx.app as android.content.Context
+        when {
+            pv > 21 -> bjEnd("ПЕРЕБОР — ПРОИГРЫШ", 0)
+            dBJ && !pBJ -> bjEnd("БЛЭКДЖЕК У ДИЛЕРА", 0)
+            pBJ && !dBJ -> {
+                val w = bjBet + bjBet * 3 / 2
+                Bank3D.add(ctx, w)
+                bjEnd("БЛЭКДЖЕК! ВЫПЛАТА 3:2 (+" + (w - bjBet) + ")", w - bjBet)
+            }
+            dv > 21 -> { Bank3D.add(ctx, bjBet * 2); bjEnd("ДИЛЕР ПЕРЕБОР — ВЫИГРЫШ", bjBet) }
+            pv > dv -> { Bank3D.add(ctx, bjBet * 2); bjEnd("ТЫ ВЫИГРАЛ", bjBet) }
+            pv == dv -> { Bank3D.add(ctx, bjBet); bjEnd("НИЧЬЯ — ВОЗВРАТ", 0) }
+            else -> bjEnd("ДИЛЕР СИЛЬНЕЕ", 0)
+        }
+    }
+
+    // poker api
+    fun pokerDeal() {
+        val ctx = Gdx.app as android.content.Context
+        if (pkPhase != 0) return
+        if (Bank3D.balance(ctx) < 20) Bank3D.add(ctx, 1000)
+        Bank3D.add(ctx, -20)
+        pkPlayer.clear()
+        for (b in pkBots) b.clear()
+        for (i in 0 until 5) pkPlayer.add(pkDeck.draw())
+        for (b in pkBots) for (i in 0 until 5) b.add(pkDeck.draw())
+        pkPhase = 1
+        pkMsg = "ОСТАВЬ КАРТЫ ПО ИИ И ЖМИ ЗАМЕНИТЬ"
+        rebuildPokerCards()
+    }
+
+    fun pokerDraw() {
+        if (pkPhase != 1) return
+        val holds = aiHolds(pkPlayer)
+        for (i in pkPlayer.indices) if (!holds[i]) pkPlayer[i] = pkDeck.draw()
+        for (b in pkBots) {
+            val cnt = HashMap<Int, Int>()
+            for (cd in b) cnt[cd.rank] = (cnt[cd.rank] ?: 0) + 1
+            for (i in b.indices) {
+                if ((cnt[b[i].rank] ?: 0) < 2 && Random.nextInt(100) < 80) b[i] = pkDeck.draw()
+            }
+        }
+        pkPhase = 2
+        val ps = PokerEval.score(pkPlayer)
+        var best = ps
+        var bestName = "ТЫ"
+        var bestHand = PokerEval.name(pkPlayer)
+        for (i in pkBots.indices) {
+            val s = PokerEval.score(pkBots[i])
+            if (s > best) {
+                best = s
+                bestName = "БОТ " + (i + 1)
+                bestHand = PokerEval.name(pkBots[i])
+            }
+        }
+        rebuildPokerCards()
+        if (bestName == "ТЫ") {
+            Bank3D.add(Gdx.app as android.content.Context, 80)
+            pkMsg = "ПОБЕДА! " + bestHand + " → +80"
+        } else {
+            pkMsg = bestName + " выиграл с " + bestHand
+        }
+    }
+
+    fun pokerNew() {
+        pkPhase = 0
+        pkPlayer.clear()
+        for (b in pkBots) b.clear()
+        rebuildPokerCards()
+        pkMsg = "СТАВКА 20 — РАЗДАТЬ"
+    }
+
+    private fun aiHolds(hand: List<Card>): BooleanArray {
+        val holds = BooleanArray(5)
+        val cnt = HashMap<Int, Int>()
+        for (cd in hand) cnt[cd.rank] = (cnt[cd.rank] ?: 0) + 1
+        val suits = hand.map { it.suit }.toSet().size
+        for (i in hand.indices) {
+            val same = cnt[hand[i].rank] ?: 0
+            if (same >= 2) holds[i] = true
+            else if (suits == 4) holds[i] = true
+            else if (hand[i].rank >= 11 && Random.nextInt(100) < 40) holds[i] = true
+        }
+        return holds
+    }
+
+    // slots api
+    fun slotsSpin(): Boolean {
+        if (slotsSpinning) return false
+        val ctx = Gdx.app as android.content.Context
+        var b = slotsBet
+        if (b > Bank3D.balance(ctx)) b = Bank3D.balance(ctx)
+        if (b <= 0) {
+            Bank3D.add(ctx, 1000)
+            slotsMsg = "БОНУС +1000"
+            return false
+        }
+        Bank3D.add(ctx, -b)
+        slotsBet = b
+        slotsMsg = ""
+        slotsTime = 0f
+        for (i in 0..2) {
+            drumSpeeds[i] = 720f + i * 120f
+            drumStopAt[i] = 1.0f + i * 0.7f
+            drumTarget[i] = Random.nextInt(symbols.size)
+        }
+        slotsSpinning = true
+        return true
+    }
+
+    fun slotsSetAuto(on: Boolean) {
+        slotsAuto = on
+        if (on) slotsAutoTimer = 0.5f
+    }
+
+    fun slotsSetBet(v: Long) {
+        slotsBet = v
+    }
+
+    private fun slotsEvaluate() {
+        val a = drumTarget[0]
+        val b = drumTarget[1]
+        val c = drumTarget[2]
+        val ctx = Gdx.app as android.content.Context
+        val pay = intArrayOf(8, 8, 12, 15, 25, 50)
+        val win: Long = when {
+            a == b && b == c -> slotsBet * pay[a]
+            a == b || b == c || a == c -> slotsBet * 2
+            else -> 0
+        }
+        if (win > 0) {
+            Bank3D.add(ctx, win)
+            slotsMsg = "ВЫИГРЫШ $win"
+        } else {
+            slotsMsg = "НЕ ПОВЕЗЛО"
+        }
+    }
+
+    // crash api
+    fun crashStart() {
+        if (crashPhase != 0) return
+        val ctx = Gdx.app as android.content.Context
+        var b = crashBet
+        if (b > Bank3D.balance(ctx)) b = Bank3D.balance(ctx)
+        if (b <= 0) {
+            Bank3D.add(ctx, 1000)
+            crashMsg = "БОНУС +1000"
+            return
+        }
+        Bank3D.add(ctx, -b)
+        crashBet = b
+        val r = Random.nextDouble()
+        crashAt = (0.97 / (1.0 - r)).coerceIn(1.02, 100.0)
+        crashT = 0f
+        crashPhase = 1
+        crashMsg = "ЛЕТИТ..."
+    }
+
+    fun crashCashout() {
+        if (crashPhase != 1) return
+        val m = crashMult()
+        val win = (crashBet * m).toLong()
+        Bank3D.add(Gdx.app as android.content.Context, win)
+        crashMsg = "ЗАБРАЛ x" + String.format("%.2f", m) + " → +" + (win - crashBet)
+        crashPhase = 0
+        updateCrashTexture("x" + String.format("%.2f", m), 0xFF00E5B0.toInt())
+    }
+
+    fun crashSetBet(v: Long) {
+        crashBet = v
+    }
+
+    fun crashSetAi(on: Boolean) {
+        crashAi = on
+    }
+
+    fun crashAdjustThreshold(d: Double) {
+        crashThreshold = (crashThreshold + d).coerceIn(1.2, 10.0)
+    }
+
+    fun crashThresholdText(): String = "ИИ ВЫВОД: x" + String.format("%.1f", crashThreshold)
+
+    private fun crashMult(): Double = Math.exp(0.30 * crashT)
+}
+
+    // ===== card helpers =====
+
+    private val bjCards = ArrayList<ModelInstance>()
+    private val pkCards = ArrayList<ModelInstance>()
+    private val showCards = ArrayList<CardAnim>()
+    private var uiDirty = false
+
+    fun dirtyUi() {
+        uiDirty = true
+    }
+
+    private fun bjTablePos(localX: Float, localZ: Float): Vector3 {
+        return Vector3(0f + localX, 0.99f, 4.5f + localZ)
+    }
+
+    private fun rebuildBjCards() {
+        bjCards.clear()
+        for (i in bjDealer.indices) {
+            val faceDown = bjPhase == 1 && i == 1
+            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
+            val p = bjTablePos(-0.6f + i * 0.34f, -0.55f)
+            inst.transform.setToTranslation(p.x, p.y, p.z)
+            bjCards.add(inst)
+        }
+        for (i in bjPlayer.indices) {
+            val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
+            val p = bjTablePos(-0.6f + i * 0.34f, 0.6f)
+            inst.transform.setToTranslation(p.x, p.y, p.z)
+            bjCards.add(inst)
+        }
+        uiDirty = true
+    }
+
+    private fun rebuildPokerCards() {
+        pkCards.clear()
+        for (i in pkPlayer.indices) {
+            val inst = ModelInstance(Mesh3D.boxTex(0.38f, 0.012f, 0.54f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
+            val p = Vector3(-6.5f - 0.8f + i * 0.4f, 0.97f, 1.15f)
+            inst.transform.setToTranslation(p.x, p.y, p.z)
+            pkCards.add(inst)
+        }
+        uiDirty = true
+    }
+
+    private fun easeOutCubic(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
+
+    // ===== main loop =====
+
+    override fun render() {
+        val dt = Gdx.graphics.deltaTime
+        time += dt
+        updateNpcs(dt)
+        updateRoulette(dt)
+        updateBlackjack(dt)
+        updateSlots(dt)
+        updateCrash(dt)
+        updateShowCards(dt)
+        updateCameraAndWalk(dt)
+
+        Gdx.gl.glClearColor(0.02f, 0.02f, 0.05f, 1f)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
+        batch.begin(cam)
+        for (s in statics) batch.render(s, env)
+        for (n in npcs) {
+            batch.render(n.root, env)
+            batch.render(n.head, env)
+        }
+        for (c in bjCards) batch.render(c, env)
+        for (c in pkCards) batch.render(c, env)
+        for (sc in showCards) batch.render(sc.inst, env)
+        batch.render(wheel, env)
+        batch.render(ball, env)
+        for (d in drums) batch.render(d, env)
+        batch.end()
+
+        if (uiDirty) {
+            uiDirty = false
+            onUi?.invoke()
+        }
+    }
+
+    var onUi: (() -> Unit)? = null
+    private var time = 0f
+
+    private fun updateNpcs(dt: Float) {
+        for (n in npcs) {
+            val bob = MathUtils.sin(time * 2.2f + n.bobPhase) * 0.03f
+            val t = Vector3()
+            n.root.transform.getTranslation(t)
+            n.root.transform.setTranslation(t.x, n.baseY + bob, t.z)
+            n.head.transform.setTranslation(t.x, n.baseY + 0.48f + bob, t.z)
+        }
+        showT += dt
+        if (showT > 7f) showT = 0f
+        if ((state == 0 || playStation?.play != "blackjack") && showCards.isEmpty() && showT > 1f && showT < 1.05f) {
+            spawnShowCard(-0.2f)
+            spawnShowCard(0.15f)
+        }
+    }
+
+    private fun spawnShowCard(offsetX: Float) {
+        val from = Vector3(1.3f, 1.08f, 3.8f)
+        val to = Vector3(offsetX, 1.0f, 5.3f)
+        val inst = ModelInstance(Mesh3D.boxTex(0.42f, 0.012f, 0.6f, Tex3D.cardTexture(2, 0, false)))
+        inst.transform.setToTranslation(from)
+        cards.add(inst)
+        showCards.add(CardAnim(inst, from, to, 0f, 0.5f))
+    }
+
+    private fun updateShowCards(dt: Float) {
+        val it = showCards.iterator()
+        while (it.hasNext()) {
+            val a = it.next()
+            a.t += dt
+            val k = (a.t / a.dur).coerceIn(0f, 1f)
+            val e = easeOutCubic(k)
+            val x = a.from.x + (a.to.x - a.from.x) * e
+            val y = a.from.y + (a.to.y - a.from.y) * e + MathUtils.sin(k * 3.14f) * 0.25f
+            val z = a.from.z + (a.to.z - a.from.z) * e
+            a.inst.transform.setTranslation(x, y, z)
+            if (a.t >= a.dur + 2.5f && a.hold) {
+                a.hold = false
+                val f = a.from
+                a.from = Vector3(a.to)
+                a.to = Vector3(f)
+                a.t = 0f
+            } else if (!a.hold && a.t >= a.dur) {
+                cards.remove(a.inst)
+                it.remove()
+            }
+        }
+    }
+
+    private var rouletteA0 = 0f
+    private var rouletteTarget = 0f
+
+    private fun updateRoulette(dt: Float) {
+        if (spinT >= 0f) {
+            spinT += dt
+            val t = (spinT / 5.5f).coerceIn(0f, 1f)
+            wheelAngle = rouletteA0 + (rouletteTarget - rouletteA0) * easeOutCubic(t)
+            if (spinT >= 5.5f) {
+                spinT = -1f
+                val ctx = Gdx.app as android.content.Context
+                var win = 0L
+                for ((type, amt) in rouletteBets) win += Roulette.payout(resultNum, type, amt)
+                rouletteBets.clear()
+                if (win > 0) Bank3D.add(ctx, win)
+                onMsg?.invoke(
+                    if (win > 0) "ВЫПАЛО $resultNum — ВЫИГРЫШ $win" else "ВЫПАЛО $resultNum — ПРОИГРЫШ",
+                    if (win > 0) 0xFF00E5B0.toInt() else 0xFFFF5252.toInt()
+                )
+                uiDirty = true
+            }
+        } else {
+            wheelAngle += dt * 20f
+        }
+        val seg = 360f / 37f
+        wheel.transform.idt()
+        wheel.transform.translate(0f, 1.06f, -5f)
+        wheel.transform.rotate(Vector3.X, -62f)
+        wheel.transform.rotate(Vector3.Y, wheelAngle)
+
+        val ballLocal = if (spinT >= 0f) {
+            val t = (spinT / 5.5f).coerceIn(0f, 1f)
+            val e4 = 1f - (1f - t) * (1f - t) * (1f - t) * (1f - t)
+            sectorAngle(pocketIndex) + 1080f * (e4 - 1f)
+        } else {
+            time * 240f
+        }
+        val ballR = if (spinT >= 0f) 0.85f - 0.16f * ((spinT / 5.5f).coerceIn(0f, 1f)) else 0.72f
+        val ba = MathUtils.degreesToRadians * ballLocal
+        tmp.setToTranslation(MathUtils.cos(ba) * ballR, 0.10f, MathUtils.sin(ba) * ballR)
+        ball.transform.set(wheel.transform)
+        ball.transform.mul(tmp)
+    }
+
+    private fun sectorAngle(i: Int): Float = i * (360f / 37f) + (360f / 37f) / 2f
+
+    private fun updateBlackjack(dt: Float) {
+        if (bjPhase == 1 && bjAi) {
+            bjTimer -= dt
+            if (bjTimer <= 0) {
+                when (bjAiAction()) {
+                    "hit" -> { bjHit(); bjTimer = 0.7f }
+                    "double" -> {
+                        if (bjPlayer.size == 2 && bjBet <= Bank3D.balance(Gdx.app as android.content.Context)) bjDbl()
+                        else { bjHit(); bjTimer = 0.7f }
+                    }
+                    else -> bjStand()
+                }
+            }
+        } else if (bjPhase == 2) {
+            bjTimer -= dt
+            if (bjTimer <= 0) bjDealerTurn()
+        }
+    }
+
+    private fun updateSlots(dt: Float) {
+        if (slotsSpinning) {
+            slotsTime += dt
+            var allStopped = true
+            for (i in 0..2) {
+                if (slotsTime < drumStopAt[i]) {
+                    drumAngles[i] += drumSpeeds[i] * dt
+                    allStopped = false
+                } else {
+                    val final = -drumTarget[i] * 60f
+                    var cur = drumAngles[i]
+                    var delta = final - cur
+                    while (delta > 180f) delta -= 360f
+                    while (delta < -180f) delta += 360f
+                    if (MathUtils.abs(delta) > 1f) {
+                        drumAngles[i] = cur + delta * MathUtils.clamp(dt * 6f, 0f, 1f)
+                        allStopped = false
+                    } else {
+                        drumAngles[i] = final
+                    }
+                }
+            }
+            if (allStopped) {
+                slotsSpinning = false
+                slotsEvaluate()
+                if (slotsAuto) slotsAutoTimer = 0.8f
+                uiDirty = true
+            }
+        } else if (slotsAuto) {
+            slotsAutoTimer -= dt
+            if (slotsAutoTimer <= 0) slotsSpin()
+        } else {
+            drumAngles[1] += 30f * dt
+        }
+        for (i in 0..2) {
+            val z = -3f + i * 3f
+            drums[i].transform.idt()
+            drums[i].transform.translate(6.52f, 1.35f, z)
+            drums[i].transform.rotate(Vector3.X, 90f)
+            drums[i].transform.rotate(Vector3.Y, drumAngles[i])
+        }
+    }
+
+    private fun updateCrash(dt: Float) {
+        if (crashPhase == 1) {
+            crashT += dt
+            crashTexTimer -= dt
+            if (crashTexTimer <= 0) {
+                crashTexTimer = 0.3f
+                updateCrashTexture("x" + String.format("%.2f", crashMult()), 0xFF00E5B0.toInt())
+            }
+            if (crashAi && crashMult() >= crashThreshold) {
+                crashCashout()
+                uiDirty = true
+            } else if (crashMult() >= crashAt) {
+                crashPhase = 0
+                crashMsg = "ВЗРЫВ НА x" + String.format("%.2f", crashAt) + " — ПРОИГРЫШ"
+                updateCrashTexture("ВЗРЫВ", 0xFFFF5252.toInt())
+                onMsg?.invoke(crashMsg, 0xFFFF5252.toInt())
+                uiDirty = true
+            }
+        }
+    }
+
+    private fun updateCameraAndWalk(dt: Float) {
+        if (state == 1 || state == 3) {
+            transT += dt / 1.1f
+            val t = transT.coerceIn(0f, 1f)
+            val e = easeOutCubic(t)
+            cam.position.set(
+                camFrom.x + (camTo.x - camFrom.x) * e,
+                camFrom.y + (camTo.y - camFrom.y) * e,
+                camFrom.z + (camTo.z - camFrom.z) * e
+            )
+            lookCur.set(
+                lookFrom.x + (lookTo.x - lookFrom.x) * e,
+                lookFrom.y + (lookTo.y - lookFrom.y) * e,
+                lookFrom.z + (lookTo.z - lookFrom.z) * e
+            )
+            if (t >= 1f) {
+                state = if (state == 1) 2 else 0
+                if (state == 0) {
+                    lookCur.set(walkPos.x - MathUtils.sin(MathUtils.degreesToRadians * yaw), 1.5f,
+                        walkPos.z - MathUtils.cos(MathUtils.degreesToRadians * yaw))
+                }
+                onState?.invoke()
+            }
+        } else if (state == 2) {
+            val st = playStation
+            if (st != null) {
+                val sway = MathUtils.sin(time * 0.7f) * 0.08f
+                cam.position.set(st.viewPos.x + sway, st.viewPos.y, st.viewPos.z)
+                lookCur.set(st.viewLook)
+            }
+        } else {
+            if (movePointer != -1 && moveVec.len2() > 4f) {
+                val my = -moveVec.y / 160f
+                val mx = moveVec.x / 160f
+                val yr = MathUtils.degreesToRadians * yaw
+                val fx = -MathUtils.sin(yr)
+                val fz = -MathUtils.cos(yr)
+                val rx = -fz
+                val rz = fx
+                val speed = 3.4f
+                walkPos.x += (fx * my + rx * mx) * speed * dt
+                walkPos.z += (fz * my + rz * mx) * speed * dt
+                walkPos.x = MathUtils.clamp(walkPos.x, -11f, 11f)
+                walkPos.z = MathUtils.clamp(walkPos.z, -11f, 11f)
+                for (st in stations) {
+                    val dx = walkPos.x - st.pos.x
+                    val dz = walkPos.z - st.pos.z
+                    val d2 = dx * dx + dz * dz
+                    if (d2 < 2.2f * 2.2f && d2 > 0.0001f) {
+                        val d = MathUtils.sqrt(d2)
+                        walkPos.x = st.pos.x + dx / d * 2.2f
+                        walkPos.z = st.pos.z + dz / d * 2.2f
+                    }
+                }
+            }
+            cam.position.set(walkPos.x, 1.55f, walkPos.z)
+            val pr = MathUtils.degreesToRadians * pitch
+            lookCur.set(
+                walkPos.x - MathUtils.sin(MathUtils.degreesToRadians * yaw) * MathUtils.cos(pr) * 10f,
+                1.55f + MathUtils.sin(pr) * 10f,
+                walkPos.z - MathUtils.cos(MathUtils.degreesToRadians * yaw) * MathUtils.cos(pr) * 10f
+            )
+            checkNear()
+        }
+        cam.lookAt(lookCur)
+        cam.up.set(0f, 1f, 0f)
+        cam.update()
+    }
+
+    private var lastNear: Station? = null
+
+    private fun checkNear() {
+        var best: Station? = null
+        var bestD = 3.4f
+        for (st in stations) {
+            val dx = walkPos.x - st.pos.x
+            val dz = walkPos.z - st.pos.z
+            val d = MathUtils.sqrt(dx * dx + dz * dz)
+            if (d < bestD) {
+                bestD = d
+                best = st
+            }
+        }
+        if (best !== lastNear) {
+            lastNear = best
+            onNear?.invoke(best?.name, best?.play)
+        }
+    }
+}
