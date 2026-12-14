@@ -41,12 +41,11 @@ class Station(val name: String, val play: String, val pos: Vector3, val rotY: Fl
         matrix.idt()
         matrix.translate(pos.x, pos.y, pos.z)
         matrix.rotate(Vector3.Y, rotY)
-        val rot = Matrix4().rotate(Vector3.Y, rotY)
-        val dir = if (viewBack >= 0f) 1f else -1f
-        val back = Vector3(0f, viewHeight * 0.85f, viewBack * 0.72f).rot(rot)
-        viewPos.set(pos.x + back.x, viewHeight * 0.85f, pos.z + back.z)
-        val near = Vector3(0f, 0f, 0.55f * dir).rot(rot)
-        viewLook.set(pos.x + near.x, 0.95f, pos.z + near.z)
+    }
+
+    fun setView(cx: Float, cy: Float, cz: Float, lx: Float, ly: Float, lz: Float) {
+        viewPos.set(cx, cy, cz)
+        viewLook.set(lx, ly, lz)
     }
 }
 
@@ -283,6 +282,20 @@ class World : ApplicationAdapter() {
                 }
                 if (pointer == lookPointer) lookPointer = -1
                 return true
+            }
+        }
+    }
+
+    private fun bakeViews() {
+        for (st in stations) {
+            when (st.play) {
+                "roulette" -> st.setView(0f, 2.1f, -1.9f, 0f, 0.95f, -5.1f)
+                "blackjack" -> st.setView(0f, 2.15f, 7.1f, 0f, 0.95f, 4.3f)
+                "poker" -> st.setView(-6.5f, 2.15f, 3.1f, -6.5f, 0.95f, 0.2f)
+                "crash" -> st.setView(0f, 1.75f, -7.6f, 0f, 2.0f, -11.9f)
+                "baccarat" -> st.setView(-7.5f, 2.15f, -4.6f, -7.5f, 0.95f, -7.8f)
+                "slots" -> st.setView(4.5f, 1.55f, st.pos.z, 6.45f, 1.3f, st.pos.z)
+                "videopoker" -> st.setView(4.5f, 1.55f, 6f, 6.5f, 1.35f, 6f)
             }
         }
     }
@@ -825,15 +838,29 @@ class World : ApplicationAdapter() {
             val st = Station("СЛОТ " + (i + 1), "slots", Vector3(6.8f, 0f, z), -90f, 2.9f, 2.0f)
             stations.add(st)
             val body = ModelInstance(Mesh3D.box(1.1f, 1.7f, 0.8f, Color(0.35f, 0.08f, 0.2f, 1f)))
-            body.transform.setToTranslation(6.8f, 0.85f, z)
+            body.transform.setToTranslation(7.0f, 0.85f, z)
             body.transform.rotate(Vector3.Y, -90f)
             addStatic(body)
             slotBodies.add(body)
             val trim = ModelInstance(Mesh3D.glowBox(1.15f, 0.12f, 0.85f, Color(1f, 0.75f, 0.2f, 1f)))
-            trim.transform.setToTranslation(6.8f, 1.75f, z)
+            trim.transform.setToTranslation(7.0f, 1.75f, z)
             trim.transform.rotate(Vector3.Y, -90f)
             addStatic(trim)
-            val drum = ModelInstance(Mesh3D.cylinderTex(0.26f, 0.62f, drumTex, 36))
+            val marquee = ModelInstance(Mesh3D.box(1.0f, 0.34f, 0.66f, Color(0.55f, 0.12f, 0.3f, 1f)))
+            marquee.transform.setToTranslation(7.0f, 1.98f, z)
+            marquee.transform.rotate(Vector3.Y, -90f)
+            addStatic(marquee)
+            val mTrim = ModelInstance(Mesh3D.glowBox(1.06f, 0.42f, 0.72f, Color(1f, 0.85f, 0.35f, 1f)))
+            mTrim.transform.setToTranslation(6.98f, 1.98f, z)
+            mTrim.transform.rotate(Vector3.Y, -90f)
+            addStatic(mTrim)
+            val btn = ModelInstance(Mesh3D.box(0.55f, 0.1f, 0.55f, Color(0.12f, 0.1f, 0.14f, 1f)))
+            btn.transform.setToTranslation(6.6f, 0.72f, z)
+            addStatic(btn)
+            val tray = ModelInstance(Mesh3D.box(0.62f, 0.14f, 0.24f, Color(0.09f, 0.08f, 0.1f, 1f)))
+            tray.transform.setToTranslation(6.6f, 0.42f, z)
+            addStatic(tray)
+            val drum = ModelInstance(Mesh3D.cylinderTex(0.3f, 0.8f, drumTex, 36))
             drums.add(drum)
             makeNpc(5.6f, z - 0.5f, 70f, Color(0.2f, 0.3f, 0.2f, 1f))
         }
@@ -892,15 +919,29 @@ class World : ApplicationAdapter() {
         val st = Station("ВИДЕОПОКЕР", "videopoker", Vector3(6.8f, 0f, 6f), -90f, 2.9f, 2.0f)
         stations.add(st)
         val body = ModelInstance(Mesh3D.box(1.1f, 1.7f, 0.8f, Color(0.08f, 0.2f, 0.38f, 1f)))
-        body.transform.setToTranslation(6.8f, 0.85f, 6f)
+        body.transform.setToTranslation(7.0f, 0.85f, 6f)
         body.transform.rotate(Vector3.Y, -90f)
         addStatic(body)
         val trim = ModelInstance(Mesh3D.glowBox(1.15f, 0.12f, 0.85f, Color(0.3f, 0.9f, 1f, 1f)))
-        trim.transform.setToTranslation(6.8f, 1.75f, 6f)
+        trim.transform.setToTranslation(7.0f, 1.75f, 6f)
         trim.transform.rotate(Vector3.Y, -90f)
         addStatic(trim)
+        val marquee = ModelInstance(Mesh3D.box(1.0f, 0.34f, 0.66f, Color(0.1f, 0.3f, 0.5f, 1f)))
+        marquee.transform.setToTranslation(7.0f, 1.98f, 6f)
+        marquee.transform.rotate(Vector3.Y, -90f)
+        addStatic(marquee)
+        val mTrim = ModelInstance(Mesh3D.glowBox(1.06f, 0.42f, 0.72f, Color(0.3f, 0.9f, 1f, 1f)))
+        mTrim.transform.setToTranslation(6.98f, 1.98f, 6f)
+        mTrim.transform.rotate(Vector3.Y, -90f)
+        addStatic(mTrim)
+        val btn = ModelInstance(Mesh3D.box(0.55f, 0.1f, 0.55f, Color(0.12f, 0.1f, 0.14f, 1f)))
+        btn.transform.setToTranslation(6.6f, 0.72f, 6f)
+        addStatic(btn)
+        val tray = ModelInstance(Mesh3D.box(0.62f, 0.14f, 0.24f, Color(0.09f, 0.08f, 0.1f, 1f)))
+        tray.transform.setToTranslation(6.6f, 0.42f, 6f)
+        addStatic(tray)
         vpScreen = ModelInstance(Mesh3D.box(1.0f, 0.7f, 0.06f, Color(0.03f, 0.05f, 0.09f, 1f)))
-        vpScreen.transform.setToTranslation(6.55f, 1.45f, 6f)
+        vpScreen.transform.setToTranslation(6.66f, 1.42f, 6f)
         vpScreen.transform.rotate(Vector3.Y, -90f)
         addStatic(vpScreen)
         makeNpc(5.6f, 5.5f, 70f, Color(0.3f, 0.2f, 0.1f, 1f))
@@ -1666,6 +1707,7 @@ class World : ApplicationAdapter() {
                 }
             } else {
                 for (s in stations) s.bake()
+                bakeViews()
                 initParticles()
                 loading = false
                 onUi?.invoke()
@@ -1910,7 +1952,7 @@ class World : ApplicationAdapter() {
         for (i in 0..2) {
             val z = -3f + i * 3f
             drums[i].transform.idt()
-            drums[i].transform.translate(6.52f, 1.35f, z)
+            drums[i].transform.translate(6.35f, 1.3f, z)
             drums[i].transform.rotate(Vector3.X, 90f)
             drums[i].transform.rotate(Vector3.Y, drumAngles[i])
         }
