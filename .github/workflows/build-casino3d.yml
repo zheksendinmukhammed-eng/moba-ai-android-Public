@@ -42,6 +42,7 @@ jobs:
           for f in cocktail wine-red wine-white soda-glass donut-sprinkles cup-coffee; do
             curl -fsSL "$BASE/food/$f.glb" -o "$f.glb" || true
           done
+          curl -fsSL https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb -o Soldier.glb || true
           ls -la
       - name: Сборка подписанного APK
         run: gradle --no-daemon :casino3d:assembleRelease

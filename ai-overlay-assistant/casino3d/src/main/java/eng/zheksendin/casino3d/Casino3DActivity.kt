@@ -30,7 +30,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
         val top = LinearLayout(this)
         top.orientation = LinearLayout.VERTICAL
-        top.setBackgroundColor(0x96000000.toInt())
+        top.background = Overlay.panelBg(this, 0xB310131C.toInt(), 0xFFE8C15A.toInt(), 0x33)
         top.setPadding(12, 5, 12, 5)
         top.isClickable = true
         bal = Overlay.label(this, "", 14f, 0xFFE8C15A.toInt())
@@ -40,7 +40,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
         val bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.VERTICAL
-        bottom.setBackgroundColor(0x96000000.toInt())
+        bottom.background = Overlay.panelBg(this, 0xB310131C.toInt(), 0xFFE8C15A.toInt(), 0x55)
         bottom.setPadding(6, 4, 6, 6)
         bottom.isClickable = true
 

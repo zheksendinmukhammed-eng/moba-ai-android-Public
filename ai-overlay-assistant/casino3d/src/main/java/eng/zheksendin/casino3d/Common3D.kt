@@ -508,11 +508,21 @@ object Overlay {
         return tv
     }
 
+    fun panelBg(activity: android.app.Activity, fill: Int, stroke: Int, strokeAlpha: Int = 0x66): android.graphics.drawable.GradientDrawable {
+        val d = android.graphics.drawable.GradientDrawable()
+        d.setColor(fill)
+        d.cornerRadius = 14f * activity.resources.displayMetrics.density
+        if (strokeAlpha > 0) {
+            d.setStroke((1.2f * activity.resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                (strokeAlpha shl 24) or (stroke and 0xFFFFFF))
+        }
+        return d
+    }
+
     fun button(activity: android.app.Activity, text: String, action: () -> Unit): Button {
         val b = Button(activity)
         b.text = text
         b.setTextColor(0xFFE8C15A.toInt())
-        b.setBackgroundColor(0xE6222A3A.toInt())
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
         b.textSize = 12f
@@ -520,6 +530,7 @@ object Overlay {
         b.minimumHeight = 0
         b.minimumWidth = 0
         b.isClickable = true
+        b.background = panelBg(activity, 0xE6182032.toInt(), 0xFFE8C15A.toInt(), 0x55)
         b.setOnClickListener { action() }
         return b
     }

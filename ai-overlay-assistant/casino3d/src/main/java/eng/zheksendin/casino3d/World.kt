@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
 import com.badlogic.gdx.graphics.g3d.environment.PointLight
 import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.CylinderShapeBuilder
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
+import com.badlogic.gdx.graphics.g3d.utils.AnimationController
 import com.badlogic.gdx.graphics.VertexAttributes
 import com.badlogic.gdx.input.GestureDetector
 import com.badlogic.gdx.math.MathUtils
@@ -46,7 +47,20 @@ class Station(val name: String, val play: String, val pos: Vector3, val rotY: Fl
 
 class NpcPart(val inst: ModelInstance, val base: Vector3)
 
-class Npc(val parts: ArrayList<NpcPart>, val bobPhase: Float)
+class Npc(val parts: ArrayList<NpcPart>, val bobPhase: Float) {
+    var animCtrl: AnimationController? = null
+    var idleId: String? = null
+    var walkId: String? = null
+    var target: Vector3? = null
+    var waitT: Float = 0f
+    var heading: Float = 0f
+    var scl: Float = 1f
+    var off: Vector3? = null
+    var isDealer: Boolean = false
+    var curAnim: String = ""
+    var baseX: Float = 0f
+    var baseZ: Float = 0f
+}
 
 class CardAnim(val inst: ModelInstance, var from: Vector3, var to: Vector3, var t: Float, val dur: Float, var hold: Boolean = true)
 
@@ -442,7 +456,143 @@ class World : ApplicationAdapter() {
         decorColliders.add(Vector3(x, z, r))
     }
 
+    private val suitColors = arrayOf(
+        Color(1f, 1f, 1f, 1f),
+        Color(0.55f, 0.68f, 1f, 1f),
+        Color(1f, 0.58f, 0.58f, 1f),
+        Color(0.95f, 0.84f, 0.55f, 1f)
+    )
+
+    private fun tintPixmap(src: com.badlogic.gdx.graphics.Pixmap, c: Color): com.badlogic.gdx.graphics.Pixmap {
+        val buf = src.getPixels()
+        val bytes = ByteArray(buf.capacity())
+        buf.rewind()
+        buf.get(bytes)
+        var i = 0
+        while (i + 3 < bytes.size) {
+            bytes[i] = (((bytes[i].toInt() and 0xFF)) * c.r).toInt().coerceAtMost(255).toByte()
+            bytes[i + 1] = (((bytes[i + 1].toInt() and 0xFF)) * c.g).toInt().coerceAtMost(255).toByte()
+            bytes[i + 2] = (((bytes[i + 2].toInt() and 0xFF)) * c.b).toInt().coerceAtMost(255).toByte()
+            i += 4
+        }
+        val pm = com.badlogic.gdx.graphics.Pixmap(src.width, src.height, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888)
+        pm.getPixels().put(bytes)
+        return pm
+    }
+
+    private fun human(tintIdx: Int): Model? {
+        val name = "soldier" + tintIdx
+        if (glbCache.containsKey(name)) return glbCache[name]
+        var m: Model? = null
+        try {
+            val asset = GLBLoader().load(Gdx.files.internal("models/Soldier.glb"))
+            val model = asset.scene.model
+            val srcPm = if (model.pixmaps.size > 0) model.pixmaps.first() else null
+            for (mat in model.materials) {
+                val tex = mat.get(PBRTextureAttribute.BaseColorTexture)
+                if (tex != null) {
+                    var t = (tex as TextureAttribute).textureDescription.texture
+                    if (tintIdx != 0 && srcPm != null) {
+                        try { t = Texture(tintPixmap(srcPm, suitColors[tintIdx])) } catch (tt: Throwable) {}
+                    }
+                    mat.set(TextureAttribute.createDiffuse(t))
+                } else {
+                    val col = mat.get(PBRColorAttribute.BaseColorFactor)
+                    if (col != null) mat.set(ColorAttribute.createDiffuse(Color((col as ColorAttribute).color)))
+                }
+            }
+            m = model
+        } catch (t: Throwable) {
+            glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
+        }
+        glbCache[name] = m
+        return m
+    }
+
+    private fun findAnim(inst: ModelInstance, key: String): String? {
+        for (a in inst.animations) if (a.id.lowercase().contains(key)) return a.id
+        return null
+    }
+
+    private fun playNpcAnim(n: Npc, id: String?) {
+        val c = n.animCtrl ?: return
+        if (id == null || n.curAnim == id) return
+        try {
+            c.setAnimation(id, -1, 1f, null)
+            n.curAnim = id
+        } catch (t: Throwable) {}
+    }
+
+    private fun applyHumanTransform(inst: ModelInstance, x: Float, z: Float, heading: Float, s: Float, off: Vector3) {
+        inst.transform.idt()
+        inst.transform.translate(x, 0f, z)
+        inst.transform.rotate(Vector3.Y, heading)
+        inst.transform.scale(s, s, s)
+        inst.transform.translate(-off.x, -off.y, -off.z)
+    }
+
+    private fun npcBlocked(x: Float, z: Float): Boolean {
+        for (st in stations) {
+            val dx = x - st.pos.x
+            val dz = z - st.pos.z
+            if (dx * dx + dz * dz < 2.4f * 2.4f) return true
+        }
+        for (c in decorColliders) {
+            val dx = x - c.x
+            val dz = z - c.y
+            if (dx * dx + dz * dz < (c.z + 0.3f) * (c.z + 0.3f)) return true
+        }
+        return false
+    }
+
+    private fun pickWanderPoint(n: Npc): Vector3? {
+        for (k in 0 until 14) {
+            val x = (Random.nextFloat() - 0.5f) * 21f
+            val z = (Random.nextFloat() - 0.5f) * 21f
+            if (npcBlocked(x, z)) continue
+            var bad = false
+            for (o in npcs) {
+                if (o !== n && o.off != null) {
+                    val dx = x - o.baseX
+                    val dz = z - o.baseZ
+                    if (dx * dx + dz * dz < 1.2f) { bad = true; break }
+                }
+            }
+            if (!bad) return Vector3(x, 0f, z)
+        }
+        return null
+    }
+
     private fun makeNpc(x: Float, z: Float, rotY: Float, suit: Color, dealer: Boolean = false) {
+        val m = human(Random.nextInt(suitColors.size))
+        if (m != null) {
+            try {
+                val inst = ModelInstance(m)
+                val bb = inst.calculateBoundingBox(BoundingBox())
+                if (bb.height > 0.0001f) {
+                    val s = 1.7f / bb.height
+                    val npc = Npc(ArrayList(), Random.nextFloat() * 6.28f)
+                    npc.scl = s
+                    npc.off = Vector3((bb.min.x + bb.max.x) / 2f, bb.min.y, (bb.min.z + bb.max.z) / 2f)
+                    npc.heading = rotY
+                    npc.isDealer = dealer
+                    npc.baseX = x
+                    npc.baseZ = z
+                    npc.parts.add(NpcPart(inst, Vector3(x, 0f, z)))
+                    applyHumanTransform(inst, x, z, rotY, s, npc.off!!)
+                    try {
+                        if (inst.animations.size > 0) {
+                            npc.animCtrl = AnimationController(inst)
+                            npc.idleId = findAnim(inst, "idle") ?: inst.animations.first().id
+                            npc.walkId = findAnim(inst, "walk")
+                            playNpcAnim(npc, npc.idleId)
+                        }
+                    } catch (t: Throwable) {}
+                    npcs.add(npc)
+                    return
+                }
+            } catch (t: Throwable) {}
+        }
         val inst = placeGlb(people[Random.nextInt(people.size)], x, z, 1.55f, rotY)
         if (inst != null) {
             val parts = ArrayList<NpcPart>()
@@ -1430,9 +1580,55 @@ class World : ApplicationAdapter() {
 
     private fun updateNpcs(dt: Float) {
         for (n in npcs) {
-            val bob = MathUtils.sin(time * 2.2f + n.bobPhase) * 0.018f
-            for (p in n.parts) {
-                p.inst.transform.setTranslation(p.base.x, p.base.y + bob, p.base.z)
+            val c = n.animCtrl
+            if (c != null && n.off != null) {
+                c.update(dt)
+                if (!n.isDealer) {
+                    if (n.waitT > 0f) {
+                        n.waitT -= dt
+                        playNpcAnim(n, n.idleId)
+                        if (n.waitT <= 0f) n.target = pickWanderPoint(n)
+                    } else {
+                        val t = n.target
+                        if (t == null) {
+                            n.target = pickWanderPoint(n)
+                            if (n.target == null) n.waitT = 2f
+                        } else {
+                            val dx = t.x - n.baseX
+                            val dz = t.z - n.baseZ
+                            val d = kotlin.math.sqrt(dx * dx + dz * dz)
+                            if (d < 0.2f) {
+                                n.target = null
+                                n.waitT = 1.5f + Random.nextFloat() * 3.5f
+                                playNpcAnim(n, n.idleId)
+                            } else {
+                                val sp = 1.1f * dt
+                                val nx = n.baseX + dx / d * sp
+                                val nz = n.baseZ + dz / d * sp
+                                if (npcBlocked(nx, nz)) {
+                                    n.target = null
+                                    n.waitT = 0.6f
+                                    playNpcAnim(n, n.idleId)
+                                } else {
+                                    n.baseX = nx
+                                    n.baseZ = nz
+                                    n.heading = MathUtils.atan2(dx, dz) * MathUtils.radiansToDegrees
+                                    playNpcAnim(n, n.walkId ?: n.idleId)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    playNpcAnim(n, n.idleId)
+                }
+                val part = n.parts.first()
+                applyHumanTransform(part.inst, n.baseX, n.baseZ, n.heading, n.scl, n.off!!)
+                part.base.set(n.baseX, 0f, n.baseZ)
+            } else {
+                val bob = MathUtils.sin(time * 2.2f + n.bobPhase) * 0.018f
+                for (p in n.parts) {
+                    p.inst.transform.setTranslation(p.base.x, p.base.y + bob, p.base.z)
+                }
             }
         }
         showT += dt
@@ -1671,6 +1867,17 @@ class World : ApplicationAdapter() {
                         val d = kotlin.math.sqrt(d2)
                         walkPos.x = c.x + dx / d * c.z
                         walkPos.z = c.y + dz / d * c.z
+                    }
+                }
+                for (n in npcs) {
+                    val b = n.parts.firstOrNull()?.base ?: continue
+                    val dx = walkPos.x - b.x
+                    val dz = walkPos.z - b.z
+                    val d2 = dx * dx + dz * dz
+                    if (d2 < 0.35f * 0.35f && d2 > 0.0001f) {
+                        val d = kotlin.math.sqrt(d2)
+                        walkPos.x = b.x + dx / d * 0.35f
+                        walkPos.z = b.z + dz / d * 0.35f
                     }
                 }
             }
