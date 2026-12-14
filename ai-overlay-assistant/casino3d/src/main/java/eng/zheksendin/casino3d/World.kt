@@ -22,6 +22,10 @@ import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.math.collision.BoundingBox
+import net.mgsx.gltf.loaders.glb.GLTFLoader
+import net.mgsx.gltf.scene3d.attributes.PBRColorAttribute
+import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute
 import kotlin.random.Random
 
 class Station(val name: String, val play: String, val pos: Vector3, val rotY: Float,
@@ -200,6 +204,7 @@ class World : ApplicationAdapter() {
         buildCrash()
         buildBaccarat()
         buildVideoPoker()
+        buildDecor()
         for (s in stations) s.bake()
         initParticles()
 
@@ -286,6 +291,64 @@ class World : ApplicationAdapter() {
         addStatic(rug)
     }
 
+    private fun buildDecor() {
+        placeGlb("tableCrossCloth", 10.2f, 7.5f, 0.92f, 90f)
+        placeGlb("cocktail", 10.2f, 8.0f, 0.17f, 0f, 0.93f)
+        placeGlb("wine-red", 10.0f, 7.2f, 0.21f, 30f, 0.93f)
+        placeGlb("wine-white", 10.4f, 6.9f, 0.21f, -20f, 0.93f)
+        placeGlb("soda-glass", 10.5f, 7.7f, 0.14f, 0f, 0.93f)
+        placeGlb("donut-sprinkles", 10.2f, 6.6f, 0.10f, 0f, 0.93f)
+        placeGlb("cup-coffee", 10.4f, 8.2f, 0.11f, 0f, 0.93f)
+        placeGlb("loungeChair", 9.1f, 6.4f, 0.95f, -90f)
+        placeGlb("loungeChair", 9.1f, 8.7f, 0.95f, -90f)
+        placeGlb("lampRoundFloor", 11.0f, 10.3f, 1.6f, 0f)
+        placeGlb("coatRackStanding", 11.0f, 4.2f, 1.7f, 0f)
+        collider(10.2f, 7.5f, 0.9f)
+        collider(9.1f, 6.4f, 0.4f)
+        collider(9.1f, 8.7f, 0.4f)
+        collider(11.0f, 10.3f, 0.3f)
+        collider(11.0f, 4.2f, 0.2f)
+
+        placeGlb("rugRound", -10.0f, 8.5f, 2.4f, 0f)
+        placeGlb("loungeSofa", -11.1f, 8.5f, 1.0f, 90f)
+        placeGlb("tableCoffee", -9.6f, 8.5f, 0.45f, 0f)
+        placeGlb("lampSquareFloor", -11.1f, 10.4f, 1.5f, 0f)
+        placeGlb("speaker", -11.1f, 6.6f, 0.8f, 90f)
+        collider(-11.1f, 8.5f, 1.0f)
+        collider(-9.6f, 8.5f, 0.5f)
+        collider(-11.1f, 10.4f, 0.3f)
+        collider(-11.1f, 6.6f, 0.4f)
+
+        placeGlb("loungeSofa", 11.1f, -8.5f, 1.0f, -90f)
+        placeGlb("tableCoffee", 9.6f, -8.5f, 0.45f, 0f)
+        placeGlb("lampRoundFloor", 11.1f, -10.4f, 1.6f, 0f)
+        collider(11.1f, -8.5f, 1.0f)
+        collider(9.6f, -8.5f, 0.5f)
+        collider(11.1f, -10.4f, 0.3f)
+
+        placeGlb("tableRound", -10.2f, -9.8f, 0.9f, 0f)
+        placeGlb("chairRounded", -10.2f, -8.6f, 0.95f, 180f)
+        placeGlb("chairRounded", -9.0f, -9.8f, 0.95f, 90f)
+        placeGlb("plantSmall1", -10.2f, -9.8f, 0.35f, 0f, 0.92f)
+        collider(-10.2f, -9.8f, 0.7f)
+        collider(-10.2f, -8.6f, 0.3f)
+        collider(-9.0f, -9.8f, 0.3f)
+
+        placeGlb("pottedPlant", 7.4f, 7.4f, 1.2f, 0f)
+        placeGlb("pottedPlant", -7.4f, 7.4f, 1.2f, 0f)
+        placeGlb("pottedPlant", 7.4f, -7.4f, 1.2f, 0f)
+        placeGlb("pottedPlant", -7.4f, -7.4f, 1.2f, 0f)
+        collider(7.4f, 7.4f, 0.3f)
+        collider(-7.4f, 7.4f, 0.3f)
+        collider(7.4f, -7.4f, 0.3f)
+        collider(-7.4f, -7.4f, 0.3f)
+
+        makeNpc(9.4f, 6.8f, 90f, Color(0.2f, 0.3f, 0.2f, 1f))
+        makeNpc(9.4f, 8.3f, 90f, Color(0.4f, 0.1f, 0.4f, 1f))
+        makeNpc(-10.0f, 6.9f, 180f, Color(0.15f, 0.25f, 0.5f, 1f))
+        makeNpc(-8.9f, -10.6f, -57f, Color(0.5f, 0.35f, 0.1f, 1f))
+    }
+
     private val skins = arrayOf(
         Color(0.90f, 0.72f, 0.58f, 1f),
         Color(0.78f, 0.58f, 0.42f, 1f),
@@ -310,7 +373,73 @@ class World : ApplicationAdapter() {
         return inst
     }
 
+    private val glbCache = HashMap<String, Model?>()
+
+    private fun glb(name: String): Model? {
+        if (glbCache.containsKey(name)) return glbCache[name]
+        val m: Model? = try {
+            val asset = GLTFLoader().load(Gdx.files.internal("models/" + name + ".glb"))
+            val model = asset.scene.model
+            for (mat in model.materials) {
+                val tex = mat.get(PBRTextureAttribute.BaseColorTexture)
+                if (tex != null) {
+                    mat.set(TextureAttribute.createDiffuse((tex as TextureAttribute).textureDescription.texture))
+                } else {
+                    val col = mat.get(PBRColorAttribute.BaseColorFactor)
+                    if (col != null) mat.set(ColorAttribute.createDiffuse(Color((col as ColorAttribute).color)))
+                }
+            }
+            model
+        } catch (t: Throwable) {
+            null
+        }
+        glbCache[name] = m
+        return m
+    }
+
+    private fun placeGlb(name: String, x: Float, z: Float, targetH: Float, rotY: Float, y0: Float = 0f): ModelInstance? {
+        val m = glb(name) ?: return null
+        return try {
+            val inst = ModelInstance(m)
+            val bb = inst.calculateBoundingBox(BoundingBox())
+            val h = bb.height
+            if (h <= 0.0001f) return null
+            val s = targetH / h
+            inst.transform.idt()
+            inst.transform.translate(x, y0, z)
+            inst.transform.rotate(Vector3.Y, rotY)
+            inst.transform.scale(s, s, s)
+            inst.transform.translate(-(bb.min.x + bb.max.x) / 2f, -bb.min.y, -(bb.min.z + bb.max.z) / 2f)
+            addStatic(inst)
+            inst
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private val people = arrayOf(
+        "character-a", "character-b", "character-c", "character-d", "character-e",
+        "character-f", "character-g", "character-h", "character-i", "character-j"
+    )
+
+    private val decorColliders = ArrayList<Vector3>()
+
+    private fun collider(x: Float, z: Float, r: Float) {
+        decorColliders.add(Vector3(x, z, r))
+    }
+
     private fun makeNpc(x: Float, z: Float, rotY: Float, suit: Color, dealer: Boolean = false) {
+        val inst = placeGlb(people[Random.nextInt(people.size)], x, z, 1.55f, rotY)
+        if (inst != null) {
+            val parts = ArrayList<NpcPart>()
+            parts.add(NpcPart(inst, Vector3(x, 0f, z)))
+            npcs.add(Npc(parts, Random.nextFloat() * 6.28f))
+        } else {
+            makeNpcFallback(x, z, rotY, suit, dealer)
+        }
+    }
+
+    private fun makeNpcFallback(x: Float, z: Float, rotY: Float, suit: Color, dealer: Boolean) {
         val parts = ArrayList<NpcPart>()
         val skin = skins[Random.nextInt(skins.size)]
         val hair = hairs[Random.nextInt(hairs.size)]
@@ -1518,6 +1647,16 @@ class World : ApplicationAdapter() {
                         val d = kotlin.math.sqrt(d2)
                         walkPos.x = st.pos.x + dx / d * 2.2f
                         walkPos.z = st.pos.z + dz / d * 2.2f
+                    }
+                }
+                for (c in decorColliders) {
+                    val dx = walkPos.x - c.x
+                    val dz = walkPos.z - c.y
+                    val d2 = dx * dx + dz * dz
+                    if (d2 < c.z * c.z && d2 > 0.0001f) {
+                        val d = kotlin.math.sqrt(d2)
+                        walkPos.x = c.x + dx / d * c.z
+                        walkPos.z = c.y + dz / d * c.z
                     }
                 }
             }

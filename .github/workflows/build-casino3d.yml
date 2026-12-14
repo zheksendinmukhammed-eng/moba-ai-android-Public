@@ -25,6 +25,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.9"
+      - name: Скачивание 3D моделей (Kenney CC0)
+        run: |
+          BASE=https://raw.githubusercontent.com/shorepine/kenney/main/3d
+          DIR=ai-overlay-assistant/casino3d/src/main/assets/models
+          mkdir -p "$DIR"
+          cd "$DIR"
+          for f in character-a character-b character-c character-d character-e character-f character-g character-h character-i character-j; do
+            curl -fsSL "$BASE/blocky-characters/$f.glb" -o "$f.glb" || true
+          done
+          for f in tableCrossCloth loungeChair lampRoundFloor lampSquareFloor coatRackStanding pottedPlant plantSmall1 rugRound loungeSofa tableCoffee speaker tableRound chairRounded stoolBar; do
+            curl -fsSL "$BASE/furniture/$f.glb" -o "$f.glb" || true
+          done
+          for f in cocktail wine-red wine-white soda-glass donut-sprinkles cup-coffee; do
+            curl -fsSL "$BASE/food/$f.glb" -o "$f.glb" || true
+          done
+          ls -la
       - name: Сборка подписанного APK
         run: gradle --no-daemon :casino3d:assembleRelease
         env:

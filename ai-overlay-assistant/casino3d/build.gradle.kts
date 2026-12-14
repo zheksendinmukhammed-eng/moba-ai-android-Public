@@ -13,8 +13,8 @@ android {
         applicationId = "eng.zheksendin.casino3d"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.1.0"
+        versionCode = 4
+        versionName = "2.2.0"
     }
 
     signingConfigs {
@@ -52,6 +52,7 @@ android {
 dependencies {
     implementation("com.badlogicgames.gdx:gdx-backend-android:1.12.1")
     implementation("com.badlogicgames.gdx:gdx:1.12.1")
+    implementation("com.github.mgsx-dev.gdx-gltf:gltf:2.3.0")
     natives("com.badlogicgames.gdx:gdx-platform:1.12.1:natives-armeabi-v7a")
     natives("com.badlogicgames.gdx:gdx-platform:1.12.1:natives-arm64-v8a")
     natives("com.badlogicgames.gdx:gdx-platform:1.12.1:natives-x86_64")
