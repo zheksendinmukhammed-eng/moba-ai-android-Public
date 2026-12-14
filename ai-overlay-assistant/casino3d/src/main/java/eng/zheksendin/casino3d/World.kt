@@ -191,17 +191,11 @@ class World : ApplicationAdapter() {
     override fun create() {
         batch = ModelBatch()
         env = Environment()
-        env.set(ColorAttribute.createAmbient(0.42f, 0.42f, 0.5f, 1f))
-        env.add(DirectionalLight().set(0.5f, 0.48f, 0.42f, -0.5f, -2f, -0.4f))
+        env.set(ColorAttribute.createAmbient(0.55f, 0.53f, 0.58f, 1f))
+        env.add(DirectionalLight().set(0.55f, 0.52f, 0.45f, -0.5f, -2f, -0.4f))
         val p1 = PointLight()
         p1.set(1f, 0.85f, 0.55f, 0f, 4.6f, 0f, 22f)
         env.add(p1)
-        val p2 = PointLight()
-        p2.set(0.9f, 0.7f, 0.45f, 0f, 4.6f, -6f, 16f)
-        env.add(p2)
-        val p3 = PointLight()
-        p3.set(0.9f, 0.7f, 0.45f, 0f, 4.6f, 5f, 16f)
-        env.add(p3)
         val wl = PointLight()
         wl.set(1f, 0.85f, 0.45f, 0f, -10f, 0f, 0f)
         env.add(wl)
@@ -362,9 +356,7 @@ class World : ApplicationAdapter() {
         collider(-7.4f, -7.4f, 0.3f)
 
         makeNpc(9.4f, 6.8f, 90f, Color(0.2f, 0.3f, 0.2f, 1f))
-        makeNpc(9.4f, 8.3f, 90f, Color(0.4f, 0.1f, 0.4f, 1f))
         makeNpc(-10.0f, 6.9f, 180f, Color(0.15f, 0.25f, 0.5f, 1f))
-        makeNpc(-8.9f, -10.6f, -57f, Color(0.5f, 0.35f, 0.1f, 1f))
     }
 
     private val skins = arrayOf(
@@ -458,9 +450,7 @@ class World : ApplicationAdapter() {
 
     private val suitColors = arrayOf(
         Color(1f, 1f, 1f, 1f),
-        Color(0.55f, 0.68f, 1f, 1f),
-        Color(1f, 0.58f, 0.58f, 1f),
-        Color(0.95f, 0.84f, 0.55f, 1f)
+        Color(0.55f, 0.68f, 1f, 1f)
     )
 
     private fun human(tintIdx: Int): Model? {
@@ -664,7 +654,6 @@ class World : ApplicationAdapter() {
         addStatic(shoe)
         makeNpc(0f, 3.2f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
         makeNpc(-1.2f, 3.4f, 0f, Color(0.15f, 0.25f, 0.5f, 1f))
-        makeNpc(1.2f, 3.4f, 0f, Color(0.3f, 0.15f, 0.45f, 1f))
     }
 
     private fun buildPoker() {
@@ -678,7 +667,6 @@ class World : ApplicationAdapter() {
         addStatic(top)
         makeNpc(-7.9f, -0.7f, 49f, Color(0.5f, 0.35f, 0.1f, 1f))
         makeNpc(-5.1f, -0.7f, -49f, Color(0.1f, 0.4f, 0.35f, 1f))
-        makeNpc(-6.5f, 1.9f, 180f, Color(0.4f, 0.1f, 0.4f, 1f))
         for (i in 0 until 3) {
             for (k in 0 until 2) {
                 val cd = ModelInstance(Mesh3D.boxTex(0.36f, 0.012f, 0.52f, Tex3D.cardTexture(2, 0, true)))
@@ -765,7 +753,6 @@ class World : ApplicationAdapter() {
         val tr = ModelInstance(Mesh3D.box(0.06f, 0.06f, 2.34f, trim)); tr.transform.setToTranslation(-5.78f, 0.97f, -7.5f); addStatic(tr)
         makeNpc(-7.5f, -8.9f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
         makeNpc(-8.9f, -6.3f, 130f, Color(0.15f, 0.25f, 0.5f, 1f))
-        makeNpc(-6.1f, -6.3f, -130f, Color(0.4f, 0.1f, 0.4f, 1f))
     }
 
     private fun buildVideoPoker() {
