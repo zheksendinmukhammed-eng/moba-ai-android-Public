@@ -46,7 +46,7 @@ index d42ffe6..6c29b47 100644
  </resources>
 diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
 new file mode 100644
-index 0000000..fc52603
+index 0000000..1580109
 --- /dev/null
 +++ b/core/src/mindustry/extra/CheatPanel.java
 @@ -0,0 +1,127 @@
@@ -89,7 +89,7 @@ index 0000000..fc52603
 +            t.top().right();
 +            t.table(c -> {
 +                c.button("MOD", Styles.defaultt, () -> {
-+                    if(panel != null) panel.setVisible(!panel.isVisible());
++                    if(panel != null) panel.visible = !panel.visible;
 +                }).size(92f, 38f).padTop(2f).padRight(4f);
 +            }).top().right();
 +        });
@@ -116,8 +116,8 @@ index 0000000..fc52603
 +                p.button("Вызвать волну сейчас", Styles.defaultt,
 +                    () -> state.wavetime = 0f).row();
 +                p.button("Убить всех врагов", Styles.defaultt, CheatPanel::killAllEnemies);
-+            }).top().right();
-+            panel.setVisible(false);
++            }).top().right().get();
++            panel.visible = false;
 +        });
 +    }
 +
