@@ -188,6 +188,10 @@ class World : ApplicationAdapter() {
     private val tmp = Matrix4()
     private val tmp2 = Matrix4()
 
+    private val buildQueue = ArrayDeque<() -> Unit>()
+    var loading = true
+        private set
+
     override fun create() {
         batch = ModelBatch()
         env = Environment()
@@ -205,16 +209,22 @@ class World : ApplicationAdapter() {
         cam.far = 120f
 
         buildHall()
-        buildRoulette()
-        buildBlackjack()
-        buildPoker()
-        buildSlots()
-        buildCrash()
-        buildBaccarat()
-        buildVideoPoker()
-        buildDecor()
-        for (s in stations) s.bake()
-        initParticles()
+
+        val q = buildQueue
+        q.add { buildRoulette() }
+        q.add { buildBlackjack() }
+        q.add { buildPoker() }
+        q.add { buildSlots() }
+        q.add { buildCrash() }
+        q.add { buildBaccarat() }
+        q.add { buildVideoPoker() }
+        q.add { buildDecorBar() }
+        q.add { buildDecorLounge() }
+        q.add { buildDecorEast() }
+        q.add { buildDecorRound() }
+        q.add { buildDecorPlants() }
+
+        try { Gdx.graphics.setForegroundFPS(30) } catch (t: Throwable) {}
 
         Gdx.input.inputProcessor = object : com.badlogic.gdx.InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -299,7 +309,7 @@ class World : ApplicationAdapter() {
         addStatic(rug)
     }
 
-    private fun buildDecor() {
+    private fun buildDecorBar() {
         placeGlb("tableCrossCloth", 10.2f, 7.5f, 0.92f, 90f)
         placeGlb("cocktail", 10.2f, 8.0f, 0.17f, 0f, 0.93f)
         placeGlb("wine-red", 10.0f, 7.2f, 0.21f, 30f, 0.93f)
@@ -316,7 +326,10 @@ class World : ApplicationAdapter() {
         collider(9.1f, 8.7f, 0.4f)
         collider(11.0f, 10.3f, 0.3f)
         collider(11.0f, 4.2f, 0.2f)
+        makeNpc(9.4f, 6.8f, 90f, Color(0.2f, 0.3f, 0.2f, 1f))
+    }
 
+    private fun buildDecorLounge() {
         placeGlb("rugRound", -10.0f, 8.5f, 2.4f, 0f)
         placeGlb("loungeSofa", -11.1f, 8.5f, 1.0f, 90f)
         placeGlb("tableCoffee", -9.6f, 8.5f, 0.45f, 0f)
@@ -330,14 +343,19 @@ class World : ApplicationAdapter() {
         collider(-11.1f, 10.4f, 0.3f)
         collider(-11.1f, 6.6f, 0.4f)
         collider(-11.1f, 4.6f, 0.4f)
+        makeNpc(-10.0f, 6.9f, 180f, Color(0.15f, 0.25f, 0.5f, 1f))
+    }
 
+    private fun buildDecorEast() {
         placeGlb("loungeSofa", 11.1f, -8.5f, 1.0f, -90f)
         placeGlb("tableCoffee", 9.6f, -8.5f, 0.45f, 0f)
         placeGlb("lampRoundFloor", 11.1f, -10.4f, 1.6f, 0f)
         collider(11.1f, -8.5f, 1.0f)
         collider(9.6f, -8.5f, 0.5f)
         collider(11.1f, -10.4f, 0.3f)
+    }
 
+    private fun buildDecorRound() {
         placeGlb("tableRound", -10.2f, -9.8f, 0.9f, 0f)
         placeGlb("chairRounded", -10.2f, -8.6f, 0.95f, 180f)
         placeGlb("chairRounded", -9.0f, -9.8f, 0.95f, 90f)
@@ -345,7 +363,9 @@ class World : ApplicationAdapter() {
         collider(-10.2f, -9.8f, 0.7f)
         collider(-10.2f, -8.6f, 0.3f)
         collider(-9.0f, -9.8f, 0.3f)
+    }
 
+    private fun buildDecorPlants() {
         placeGlb("pottedPlant", 7.4f, 7.4f, 1.2f, 0f)
         placeGlb("pottedPlant", -7.4f, 7.4f, 1.2f, 0f)
         placeGlb("pottedPlant", 7.4f, -7.4f, 1.2f, 0f)
@@ -354,9 +374,6 @@ class World : ApplicationAdapter() {
         collider(-7.4f, 7.4f, 0.3f)
         collider(7.4f, -7.4f, 0.3f)
         collider(-7.4f, -7.4f, 0.3f)
-
-        makeNpc(9.4f, 6.8f, 90f, Color(0.2f, 0.3f, 0.2f, 1f))
-        makeNpc(-10.0f, 6.9f, 180f, Color(0.15f, 0.25f, 0.5f, 1f))
     }
 
     private val skins = arrayOf(
@@ -1508,6 +1525,24 @@ class World : ApplicationAdapter() {
     override fun render() {
         val dt = Gdx.graphics.deltaTime
         time += dt
+        if (loading) {
+            val step = buildQueue.removeFirstOrNull()
+            if (step != null) {
+                try {
+                    step()
+                } catch (t: Throwable) {
+                    glbError = t.javaClass.simpleName + ": " + (t.message ?: "").take(90)
+                }
+            } else {
+                for (s in stations) s.bake()
+                initParticles()
+                loading = false
+                onUi()
+            }
+            Gdx.gl.glClearColor(0.02f, 0.02f, 0.05f, 1f)
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
+            return
+        }
         updateNpcs(dt)
         updateRoulette(dt)
         updateBlackjack(dt)

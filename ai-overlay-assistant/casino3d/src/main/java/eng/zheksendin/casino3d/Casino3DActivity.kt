@@ -90,7 +90,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         }
 
         world.onState = { runOnUiThread { refreshPanels() } }
-        world.onUi = { runOnUiThread { refreshBalance(); refreshMsg() } }
+        world.onUi = { runOnUiThread { refreshPanels() } }
 
         refreshPanels()
         refreshBalance()
@@ -126,7 +126,10 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         for ((play, panel) in gamePanels) {
             panel.visibility = if (cur == play) android.view.View.VISIBLE else android.view.View.GONE
         }
-        if (cur == null && world.walkState()) {
+        if (world.isLoading) {
+            msg.text = "ЗАГРУЗКА 3D-ЗАЛА..."
+            msg.setTextColor(0xFFFFD54F.toInt())
+        } else if (cur == null && world.walkState()) {
             val st = world.modelsStatus()
             msg.text = "ТАП В ИГРЕ = ДЕЙСТВИЕ. Полоса снизу — ставки и ИИ. | $st"
             msg.setTextColor(if (st.contains("ОШИБКА")) 0xFFFF5252.toInt() else 0xFF9AA3B5.toInt())
