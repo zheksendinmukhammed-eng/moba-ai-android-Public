@@ -254,7 +254,7 @@ private class RouletteView(ctx: Context) : GameView(ctx) {
             val bx = cx + (Math.cos(ba) * br).toFloat()
             val by = cy + (Math.sin(ba) * br * sq).toFloat()
             val ballShadow = Paint(Paint.ANTI_ALIAS_FLAG)
-            ballShadow.color = 0x88000000
+            ballShadow.color = 0x88000000.toInt()
             c.drawOval(RectF(bx - R * 0.055f, by + R * 0.02f, bx + R * 0.055f, by + R * 0.075f), ballShadow)
             val ball = Paint(Paint.ANTI_ALIAS_FLAG)
             ball.shader = RadialGradient(bx, by, R * 0.048f,

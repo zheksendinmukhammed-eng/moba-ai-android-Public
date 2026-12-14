@@ -67,7 +67,7 @@ object UI {
 
     fun drawChip(c: Canvas, cx: Float, cy: Float, r: Float, value: Long) {
         val base = Paint(Paint.ANTI_ALIAS_FLAG)
-        base.shader = RadialGradient(cx, cy, r, cx - r * 0.3f, cy - r * 0.3f,
+        base.shader = RadialGradient(cx, cy, r,
             intArrayOf(lighten(chipColors(value), 0.35f), chipColors(value), darken(chipColors(value), 0.35f)),
             null, Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, base)
