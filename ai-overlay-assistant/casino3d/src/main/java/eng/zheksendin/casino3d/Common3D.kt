@@ -166,6 +166,129 @@ object Tex3D {
         }
     }
 
+    fun textTextureDyn2(text1: String, text2: String, w: Int, h: Int, size1: Float, size2: Float, color: Int, bg: Int): Texture {
+        val bmp = drawBitmap(w, h) { c ->
+            c.drawColor(bg)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.textAlign = android.graphics.Paint.Align.CENTER
+            p.typeface = Typeface.DEFAULT_BOLD
+            p.color = color
+            p.textSize = size1
+            val fm1 = p.fontMetrics
+            c.drawText(text1, w / 2f, h * 0.40f - (fm1.ascent + fm1.descent) / 2f, p)
+            p.textSize = size2
+            val fm2 = p.fontMetrics
+            c.drawText(text2, w / 2f, h * 0.76f - (fm2.ascent + fm2.descent) / 2f, p)
+        }
+        return Texture(bitmapToPixmap(bmp))
+    }
+
+    fun carpetTexture(): Texture {
+        val key = "carpet"
+        val cached = cache[key]
+        if (cached != null) return cached
+        val bmp = drawBitmap(512, 512) { c ->
+            c.drawColor(0xFF4A0E14.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.style = android.graphics.Paint.Style.FILL
+            for (gy in 0 until 8) {
+                for (gx in 0 until 8) {
+                    val cx = gx * 64f + 32f
+                    val cy = gy * 64f + 32f
+                    p.color = 0xFF6E1620.toInt()
+                    val path = android.graphics.Path()
+                    path.moveTo(cx, cy - 26f)
+                    path.lineTo(cx + 26f, cy)
+                    path.lineTo(cx, cy + 26f)
+                    path.lineTo(cx - 26f, cy)
+                    path.close()
+                    c.drawPath(path, p)
+                    p.color = 0xFFC9A227.toInt()
+                    c.drawCircle(cx, cy, 5f, p)
+                }
+            }
+            p.color = 0xFF380A10.toInt()
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 3f
+            for (i in 0..8) {
+                c.drawLine(i * 64f, 0f, i * 64f, 512f, p)
+                c.drawLine(0f, i * 64f, 512f, i * 64f, p)
+            }
+        }
+        val tex = Texture(bitmapToPixmap(bmp))
+        cache[key] = tex
+        return tex
+    }
+
+    fun wallTexture(): Texture {
+        val key = "wall"
+        val cached = cache[key]
+        if (cached != null) return cached
+        val bmp = drawBitmap(512, 256) { c ->
+            c.drawColor(0xFF14121C.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = 0xFF211E30.toInt()
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 4f
+            c.drawLine(40f, 0f, 120f, 256f, p)
+            c.drawLine(160f, 0f, 260f, 256f, p)
+            c.drawLine(300f, 0f, 380f, 256f, p)
+            c.drawLine(430f, 0f, 500f, 256f, p)
+            c.drawLine(0f, 60f, 512f, 90f, p)
+            p.color = 0xFF6E5618.toInt()
+            p.style = android.graphics.Paint.Style.FILL
+            c.drawRect(0f, 216f, 512f, 256f, p)
+            p.color = 0xFFE8C15A.toInt()
+            c.drawRect(0f, 210f, 512f, 216f, p)
+            p.color = 0xFF8A6A1F.toInt()
+            c.drawRect(0f, 244f, 512f, 250f, p)
+        }
+        val tex = Texture(bitmapToPixmap(bmp))
+        cache[key] = tex
+        return tex
+    }
+
+    fun feltTexture(): Texture {
+        val key = "felt"
+        val cached = cache[key]
+        if (cached != null) return cached
+        val bmp = drawBitmap(256, 256) { c ->
+            c.drawColor(0xFF0B4D27.toInt())
+            val p = android.graphics.Paint()
+            for (i in 0 until 500) {
+                val x = (i * 97) % 256
+                val y = (i * 53) % 256
+                p.color = if (i % 2 == 0) 0xFF0E5A2E.toInt() else 0xFF093F20.toInt()
+                c.drawCircle(x.toFloat(), y.toFloat(), 1.5f, p)
+            }
+            p.color = 0xFFC9A227.toInt()
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 8f
+            c.drawRoundRect(10f, 10f, 236f, 236f, 20f, 20f, p)
+        }
+        val tex = Texture(bitmapToPixmap(bmp))
+        cache[key] = tex
+        return tex
+    }
+
+    fun woodTexture(): Texture {
+        val key = "wood"
+        val cached = cache[key]
+        if (cached != null) return cached
+        val bmp = drawBitmap(256, 256) { c ->
+            c.drawColor(0xFF2E2014.toInt())
+            val p = android.graphics.Paint()
+            for (i in 0 until 26) {
+                p.color = if (i % 2 == 0) 0xFF3B2A18.toInt() else 0xFF241810.toInt()
+                p.strokeWidth = 4f
+                c.drawLine(0f, (i * 10 + 5).toFloat(), 256f, (i * 10 + (i % 3) * 4).toFloat(), p)
+            }
+        }
+        val tex = Texture(bitmapToPixmap(bmp))
+        cache[key] = tex
+        return tex
+    }
+
     fun symbolTexture(glyph: String): Texture {
         val key = "s:" + glyph
         val cached = cache[key]
@@ -236,6 +359,30 @@ object Mesh3D {
         val cached = cache[key]
         if (cached != null) return cached
         val model = ModelBuilder().createSphere(r, r, r, 20, 14, Material(ColorAttribute.createDiffuse(color)), ATTRS)
+        cache[key] = model
+        return model
+    }
+
+    fun glowBox(w: Float, h: Float, d: Float, color: Color): Model {
+        val key = "gb:" + w + ":" + h + ":" + d + ":" + color
+        val cached = cache[key]
+        if (cached != null) return cached
+        val mat = Material()
+        mat.set(ColorAttribute.createDiffuse(color))
+        mat.set(ColorAttribute.createEmissive(color))
+        val model = ModelBuilder().createBox(w, h, d, mat, ATTRS)
+        cache[key] = model
+        return model
+    }
+
+    fun glowSphere(r: Float, color: Color): Model {
+        val key = "gs:" + r + ":" + color
+        val cached = cache[key]
+        if (cached != null) return cached
+        val mat = Material()
+        mat.set(ColorAttribute.createDiffuse(color))
+        mat.set(ColorAttribute.createEmissive(color))
+        val model = ModelBuilder().createSphere(r, r, r, 16, 12, mat, ATTRS)
         cache[key] = model
         return model
     }

@@ -54,6 +54,8 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         buildPokerPanel(root)
         buildSlotsPanel(root)
         buildCrashPanel(root)
+        buildBaccaratPanel(root)
+        buildVideoPokerPanel(root)
 
         Overlay.show(this, root)
 
@@ -107,6 +109,8 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
                 "poker" -> world.pkMsg
                 "slots" -> world.slotsMsg
                 "crash" -> world.crashMsg
+                "baccarat" -> world.bcMsg
+                "videopoker" -> world.vpMsg
                 else -> "ДЕЛАЙ СТАВКИ"
             }
             msg.setTextColor(0xFFFFFFFF.toInt())
@@ -293,6 +297,87 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         root.addView(panel)
         panel.visibility = android.view.View.GONE
         gamePanels["crash"] = panel
+    }
+
+    private fun buildBaccaratPanel(root: LinearLayout) {
+        var bet = 50L
+        var type = "banker"
+        var aiOn = false
+        val panel = Overlay.root(this)
+        val info = Overlay.label(this, "СТАВКА: 50   НА: БАНКИР (0.95:1)", 13f, 0xFF9AA3B5.toInt())
+
+        fun refreshInfo() {
+            val tn = when (type) {
+                "player" -> "ИГРОК (1:1)"
+                "banker" -> "БАНКИР (0.95:1)"
+                else -> "НИЧЬЯ (8:1)"
+            }
+            info.text = "СТАВКА: $bet   НА: $tn" + (if (aiOn) "   ИИ ИГРАЕТ" else "")
+        }
+        refreshInfo()
+
+        val typeButtons = ArrayList<Pair<Button, String>>()
+        fun typeBtn(t: String, tt: String): Button {
+            val b = Overlay.button(this, t) {
+                type = tt
+                world.bcSetBetType(tt)
+                for (pair in typeButtons) {
+                    pair.first.setBackgroundColor(if (pair.second == tt) 0xFF3D3212.toInt() else 0xFF1B1E27.toInt())
+                }
+                refreshInfo()
+            }
+            typeButtons.add(Pair(b, tt))
+            return b
+        }
+
+        var aiBtn: Button? = null
+        fun toggleAi() {
+            aiOn = !aiOn
+            world.bcSetAi(aiOn)
+            aiBtn?.text = if (aiOn) "ИИ: ИГРАЕТ ЗА ТЕБЯ" else "ИИ: ВЫКЛ"
+            refreshInfo()
+        }
+        aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") { toggleAi() }
+
+        panel.addView(Overlay.row(this, typeBtn("ИГРОК 1:1", "player"), typeBtn("БАНКИР 0.95:1", "banker"), typeBtn("НИЧЬЯ 8:1", "tie")))
+        panel.addView(Overlay.row(this,
+            chipBtn("10", 10) { bet = it; world.bcSetBet(it) },
+            chipBtn("50", 50) { bet = it; world.bcSetBet(it) },
+            chipBtn("100", 100) { bet = it; world.bcSetBet(it) },
+            chipBtn("500", 500) { bet = it; world.bcSetBet(it) }
+        ))
+        panel.addView(info)
+        panel.addView(Overlay.row(this,
+            Overlay.button(this, "РАЗДАТЬ") { world.bcDeal(); refreshPanels() },
+            Overlay.button(this, "ЕЩЁ РАЗ") { world.bcNew(); refreshPanels() },
+            aiBtn!!, exitBtn()
+        ))
+        typeButtons[1].first.setBackgroundColor(0xFF3D3212.toInt())
+        root.addView(panel)
+        panel.visibility = android.view.View.GONE
+        gamePanels["baccarat"] = panel
+    }
+
+    private fun buildVideoPokerPanel(root: LinearLayout) {
+        var aiOn = false
+        val panel = Overlay.root(this)
+        panel.addView(Overlay.label(this, "Джек-пот: роял-флеш x250. Пара от валетов уже даёт x2.", 12f, 0xFF9AA3B5.toInt()))
+        var aiBtn: Button? = null
+        fun toggleAi() {
+            aiOn = !aiOn
+            world.vpSetAuto(aiOn)
+            aiBtn?.text = if (aiOn) "АВТО ИИ: ИГРАЕТ" else "АВТО ИИ: ВЫКЛ"
+        }
+        aiBtn = Overlay.button(this, "АВТО ИИ: ВЫКЛ") { toggleAi() }
+        panel.addView(Overlay.row(this,
+            Overlay.button(this, "РАЗДАТЬ") { world.vpDeal(); refreshPanels() },
+            Overlay.button(this, "ЗАМЕНИТЬ ПО ИИ") { world.vpDraw(); refreshPanels() },
+            Overlay.button(this, "ЕЩЁ РАЗ") { world.vpNew(); refreshPanels() },
+            aiBtn!!, exitBtn()
+        ))
+        root.addView(panel)
+        panel.visibility = android.view.View.GONE
+        gamePanels["videopoker"] = panel
     }
 
     override fun onBackPressed() {

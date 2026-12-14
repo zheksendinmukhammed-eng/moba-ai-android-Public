@@ -122,6 +122,74 @@ object PokerEval {
     }
 }
 
+object Baccarat {
+    fun cardValue(cd: Card): Int = when {
+        cd.rank == 14 -> 1
+        cd.rank >= 10 -> 0
+        else -> cd.rank
+    }
+
+    fun total(h: List<Card>): Int {
+        var t = 0
+        for (cd in h) t += cardValue(cd)
+        return t % 10
+    }
+
+    fun bankerDraws(bankerTotal: Int, playerThird: Card?, playerDrew: Boolean): Boolean {
+        if (!playerDrew) return bankerTotal <= 5
+        val p3 = cardValue(playerThird!!)
+        return when {
+            bankerTotal <= 2 -> true
+            bankerTotal == 3 -> p3 != 8
+            bankerTotal == 4 -> p3 in 2..7
+            bankerTotal == 5 -> p3 in 4..7
+            bankerTotal == 6 -> p3 in 6..7
+            else -> false
+        }
+    }
+}
+
+object VideoPoker {
+    fun payoutMultiplier(h: List<Card>): Int {
+        val cnt = HashMap<Int, Int>()
+        for (cd in h) cnt[cd.rank] = (cnt[cd.rank] ?: 0) + 1
+        val groups = cnt.values.sortedDescending()
+        val isFlush = h.map { it.suit }.toSet().size == 1
+        val rs = h.map { it.rank }.distinct().sorted()
+        val wheel = rs == listOf(2, 3, 4, 5, 14)
+        val isStraight = (rs.size == 5 && rs[4] - rs[0] == 4) || wheel
+        val royal = isStraight && isFlush && rs == listOf(10, 11, 12, 13, 14)
+        return when {
+            royal -> 250
+            isStraight && isFlush -> 50
+            groups[0] == 4 -> 25
+            groups[0] == 3 && groups[1] == 2 -> 9
+            isFlush -> 7
+            isStraight -> 5
+            groups[0] == 3 -> 4
+            groups[0] == 2 && groups[1] == 2 -> 3
+            groups[0] == 2 && highPair(cnt) -> 2
+            else -> 0
+        }
+    }
+
+    private fun highPair(cnt: HashMap<Int, Int>): Boolean =
+        (cnt[11] ?: 0) >= 2 || (cnt[12] ?: 0) >= 2 || (cnt[13] ?: 0) >= 2 || (cnt[14] ?: 0) >= 2
+
+    fun name(mult: Int): String = when (mult) {
+        250 -> "РОЯЛ-ФЛЕШ"
+        50 -> "СТРИТ-ФЛЕШ"
+        25 -> "КАРЕ"
+        9 -> "ФУЛЛ-ХАУС"
+        7 -> "ФЛЕШ"
+        5 -> "СТРИТ"
+        4 -> "СЕТ"
+        3 -> "ДВЕ ПАРЫ"
+        2 -> "ПАРА J+"
+        else -> "НЕТ ВЫИГРЫША"
+    }
+}
+
 object Roulette {
     val ORDER = intArrayOf(
         0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
