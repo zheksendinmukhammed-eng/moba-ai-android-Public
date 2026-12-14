@@ -31,7 +31,7 @@ index d42ffe6..6c29b47 100644
  </resources>
 diff --git a/core/src/mindustry/extra/CheatPanel.java b/core/src/mindustry/extra/CheatPanel.java
 new file mode 100644
-index 0000000..ff2e4e3
+index 0000000..6d90bb4
 --- /dev/null
 +++ b/core/src/mindustry/extra/CheatPanel.java
 @@ -0,0 +1,222 @@
@@ -228,7 +228,7 @@ index 0000000..ff2e4e3
 +            for(int dx = -r; dx <= r; dx++){
 +                for(int dy = -r; dy <= r; dy++){
 +                    if(Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
-+                    Tile t = world.tile(cx + dx, cy + dy);
++                    Tile t = state.world.tile(cx + dx, cy + dy);
 +                    if(t == null || t.build != null) continue;
 +                    if(!areaFree(block, t, off)) continue;
 +                    boolean ore = t.overlay() instanceof OreBlock;
@@ -249,7 +249,7 @@ index 0000000..ff2e4e3
 +    static boolean areaFree(Block block, Tile origin, int off){
 +        for(int dx = 0; dx < block.size; dx++){
 +            for(int dy = 0; dy < block.size; dy++){
-+                Tile t = world.tile(origin.x + off + dx, origin.y + off + dy);
++                Tile t = state.world.tile(origin.x + off + dx, origin.y + off + dy);
 +                if(t == null || t.build != null) return false;
 +                if(planned.contains(Point2.pack(t.x, t.y))) return false;
 +            }
