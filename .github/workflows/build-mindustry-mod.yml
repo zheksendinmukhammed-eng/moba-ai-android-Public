@@ -3,7 +3,6 @@ name: Сборка APK — Mindustry MOD
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
     paths:
       - "mindustry-mod/**"
 
