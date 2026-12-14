@@ -32,7 +32,8 @@ private class LobbyView(ctx: Context) : GameView(ctx) {
         Item("♦", "ПОКЕР", "Пять карт против трёх ботов с ИИ", PokerActivity::class.java),
         Item("◉", "РУЛЕТКА 3D", "Настоящее колесо с перспективой", RouletteActivity::class.java),
         Item("7", "СЛОТЫ 777", "Три барабана, крупная игра", SlotsActivity::class.java),
-        Item("▲", "КРЭШ", "Забери до взрыва. ИИ выведет сам", CrashActivity::class.java)
+        Item("▲", "КРЭШ", "Забери до взрыва. ИИ выведет сам", CrashActivity::class.java),
+        Item("₸", "БАНК KASSA", "Забери выигрыш в золотую карту", BankActivity::class.java)
     )
 
     private val rects = ArrayList<RectF>()

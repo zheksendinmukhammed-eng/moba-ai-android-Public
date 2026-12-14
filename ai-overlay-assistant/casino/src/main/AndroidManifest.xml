@@ -22,6 +22,7 @@
         <activity android:name=".RouletteActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".SlotsActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".CrashActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".BankActivity" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
     </application>
 
 </manifest>
