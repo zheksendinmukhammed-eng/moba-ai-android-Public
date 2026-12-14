@@ -463,23 +463,6 @@ class World : ApplicationAdapter() {
         Color(0.95f, 0.84f, 0.55f, 1f)
     )
 
-    private fun tintPixmap(src: com.badlogic.gdx.graphics.Pixmap, c: Color): com.badlogic.gdx.graphics.Pixmap {
-        val buf = src.getPixels()
-        val bytes = ByteArray(buf.capacity())
-        buf.rewind()
-        buf.get(bytes)
-        var i = 0
-        while (i + 3 < bytes.size) {
-            bytes[i] = (((bytes[i].toInt() and 0xFF)) * c.r).toInt().coerceAtMost(255).toByte()
-            bytes[i + 1] = (((bytes[i + 1].toInt() and 0xFF)) * c.g).toInt().coerceAtMost(255).toByte()
-            bytes[i + 2] = (((bytes[i + 2].toInt() and 0xFF)) * c.b).toInt().coerceAtMost(255).toByte()
-            i += 4
-        }
-        val pm = com.badlogic.gdx.graphics.Pixmap(src.width, src.height, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888)
-        pm.getPixels().put(bytes)
-        return pm
-    }
-
     private fun human(tintIdx: Int): Model? {
         val name = "soldier" + tintIdx
         if (glbCache.containsKey(name)) return glbCache[name]
@@ -487,19 +470,16 @@ class World : ApplicationAdapter() {
         try {
             val asset = GLBLoader().load(Gdx.files.internal("models/Soldier.glb"))
             val model = asset.scene.model
-            val srcPm = if (model.pixmaps.size > 0) model.pixmaps.first() else null
+            val c = suitColors[tintIdx]
             for (mat in model.materials) {
                 val tex = mat.get(PBRTextureAttribute.BaseColorTexture)
                 if (tex != null) {
-                    var t = (tex as TextureAttribute).textureDescription.texture
-                    if (tintIdx != 0 && srcPm != null) {
-                        try { t = Texture(tintPixmap(srcPm, suitColors[tintIdx])) } catch (tt: Throwable) {}
-                    }
-                    mat.set(TextureAttribute.createDiffuse(t))
+                    mat.set(TextureAttribute.createDiffuse((tex as TextureAttribute).textureDescription.texture))
                 } else {
                     val col = mat.get(PBRColorAttribute.BaseColorFactor)
                     if (col != null) mat.set(ColorAttribute.createDiffuse(Color((col as ColorAttribute).color)))
                 }
+                mat.set(ColorAttribute.createDiffuse(c))
             }
             m = model
         } catch (t: Throwable) {
