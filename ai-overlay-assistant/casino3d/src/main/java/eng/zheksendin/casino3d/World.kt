@@ -1075,7 +1075,7 @@ class World : ApplicationAdapter() {
         for (st in stations) {
             val dx = walkPos.x - st.pos.x
             val dz = walkPos.z - st.pos.z
-            val d = MathUtils.sqrt(dx * dx + dz * dz)
+            val d = kotlin.math.sqrt(dx * dx + dz * dz)
             if (d < bestD) {
                 bestD = d
                 best = st
