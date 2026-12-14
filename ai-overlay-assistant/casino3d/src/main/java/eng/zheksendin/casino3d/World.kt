@@ -41,7 +41,7 @@ class Station(val name: String, val play: String, val pos: Vector3, val rotY: Fl
 
 class Npc(val root: ModelInstance, val head: ModelInstance, val bobPhase: Float, val baseY: Float)
 
-class CardAnim(val inst: ModelInstance, val from: Vector3, val to: Vector3, var t: Float, val dur: Float, var hold: Boolean = true)
+class CardAnim(val inst: ModelInstance, var from: Vector3, var to: Vector3, var t: Float, val dur: Float, var hold: Boolean = true)
 
 class World : ApplicationAdapter() {
 
@@ -948,7 +948,7 @@ class World : ApplicationAdapter() {
                     var delta = final - cur
                     while (delta > 180f) delta -= 360f
                     while (delta < -180f) delta += 360f
-                    if (MathUtils.abs(delta) > 1f) {
+                    if (kotlin.math.abs(delta) > 1f) {
                         drumAngles[i] = cur + delta * MathUtils.clamp(dt * 6f, 0f, 1f)
                         allStopped = false
                     } else {
@@ -1047,7 +1047,7 @@ class World : ApplicationAdapter() {
                     val dz = walkPos.z - st.pos.z
                     val d2 = dx * dx + dz * dz
                     if (d2 < 2.2f * 2.2f && d2 > 0.0001f) {
-                        val d = MathUtils.sqrt(d2)
+                        val d = kotlin.math.sqrt(d2)
                         walkPos.x = st.pos.x + dx / d * 2.2f
                         walkPos.z = st.pos.z + dz / d * 2.2f
                     }
