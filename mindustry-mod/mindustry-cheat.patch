@@ -1,5 +1,5 @@
 diff --git a/android/build.gradle b/android/build.gradle
-index baac8e6..675b6c0 100644
+index baac8e6..d6ba778 100644
 --- a/android/build.gradle
 +++ b/android/build.gradle
 @@ -59,7 +59,7 @@ android{
@@ -19,6 +19,21 @@ index baac8e6..675b6c0 100644
                  storePassword RELEASE_STORE_PASSWORD
                  keyAlias RELEASE_KEY_ALIAS
                  keyPassword RELEASE_KEY_PASSWORD
+@@ -131,14 +132,6 @@ dependencies{
+         natives "com.github.Anuken.Arc:natives-freetype-android:$arcHash"
+     }
+ 
+-    def version, highestVersion
+-    new File((String)findSdkDir(), "/platforms").eachFileMatch ~/android-\d+/, {
+-        version = it.name.find(/\d+/).toInteger()
+-        highestVersion = version > highestVersion ? version : highestVersion
+-    }
+-
+-    def sdkFile = new File((String)findSdkDir(), "/platforms/android-${highestVersion}/android.jar")
+-    if(sdkFile.exists()) compileOnly files(sdkFile.absolutePath)
+ }
+ 
+ task copyAndroidNatives(){
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 index d42ffe6..6c29b47 100644
 --- a/android/res/values/strings.xml
