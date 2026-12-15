@@ -79,6 +79,12 @@ object Tex3D {
         return bmp
     }
 
+    fun mkTex(bmp: Bitmap): Texture {
+        val tex = Texture(bitmapToPixmap(bmp))
+        tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+        return tex
+    }
+
     fun textTexture(text: String, w: Int, h: Int, sizePx: Float, color: Int, bg: Int): Texture {
         val key = "t:" + text + ":" + color + ":" + bg
         val cached = cache[key]
@@ -93,7 +99,7 @@ object Tex3D {
             val fm = p.fontMetrics
             c.drawText(text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -109,7 +115,7 @@ object Tex3D {
             val fm = p.fontMetrics
             c.drawText(text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
         }
-        return Texture(bitmapToPixmap(bmp))
+        return mkTex(bmp)
     }
 
     fun cardTexture(rank: Int, suit: Int, faceDown: Boolean): Texture {
@@ -147,7 +153,7 @@ object Tex3D {
                 c.drawText(card.suitChar, w * 0.62f, h * 0.62f - (fm.ascent + fm.descent) / 2f, p)
             }
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -180,7 +186,7 @@ object Tex3D {
             val fm2 = p.fontMetrics
             c.drawText(text2, w / 2f, h * 0.76f - (fm2.ascent + fm2.descent) / 2f, p)
         }
-        return Texture(bitmapToPixmap(bmp))
+        return mkTex(bmp)
     }
 
     fun carpetTexture(): Texture {
@@ -215,7 +221,7 @@ object Tex3D {
                 c.drawLine(0f, i * 64f, 512f, i * 64f, p)
             }
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -243,7 +249,7 @@ object Tex3D {
             p.color = 0xFF8A6A1F.toInt()
             c.drawRect(0f, 244f, 512f, 250f, p)
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -266,7 +272,7 @@ object Tex3D {
             p.strokeWidth = 8f
             c.drawRoundRect(10f, 10f, 236f, 236f, 20f, 20f, p)
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -284,7 +290,7 @@ object Tex3D {
                 c.drawLine(0f, (i * 10 + 5).toFloat(), 256f, (i * 10 + (i % 3) * 4).toFloat(), p)
             }
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -304,7 +310,7 @@ object Tex3D {
             val fm = p.fontMetrics
             c.drawText(glyph, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
         }
-        val tex = Texture(bitmapToPixmap(bmp))
+        val tex = mkTex(bmp)
         cache[key] = tex
         return tex
     }
@@ -525,10 +531,11 @@ object Overlay {
         b.setTextColor(0xFFE8C15A.toInt())
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
-        b.textSize = 12f
-        b.setPadding(10, 2, 10, 2)
+        b.textSize = 10f
+        b.setPadding(7, 1, 7, 1)
         b.minimumHeight = 0
         b.minimumWidth = 0
+        b.includeFontPadding = false
         b.isClickable = true
         b.background = panelBg(activity, 0xE6182032.toInt(), 0xFFE8C15A.toInt(), 0x55)
         b.setOnClickListener { action() }

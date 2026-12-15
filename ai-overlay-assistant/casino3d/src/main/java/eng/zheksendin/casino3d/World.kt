@@ -138,6 +138,8 @@ class World : ApplicationAdapter() {
     private val drumSpeeds = FloatArray(3)
     private val drumStopAt = FloatArray(3)
     private val drumTarget = IntArray(3)
+    private var slotsMachine = 0
+    private val idleAngles = FloatArray(9)
     private var slotsSpinning = false
     private var slotsTime = 0f
     private var slotsAuto = false
@@ -289,13 +291,13 @@ class World : ApplicationAdapter() {
     private fun bakeViews() {
         for (st in stations) {
             when (st.play) {
-                "roulette" -> st.setView(0f, 2.1f, -1.9f, 0f, 0.95f, -5.1f)
-                "blackjack" -> st.setView(0f, 2.15f, 7.1f, 0f, 0.95f, 4.3f)
-                "poker" -> st.setView(-6.5f, 2.15f, 3.1f, -6.5f, 0.95f, 0.2f)
+                "roulette" -> st.setView(0f, 2.35f, -0.6f, 0f, 0.8f, -4.8f)
+                "blackjack" -> st.setView(0f, 2.3f, 7.2f, 0f, 0.45f, 4.2f)
+                "poker" -> st.setView(-6.5f, 2.3f, 3.2f, -6.5f, 0.45f, 0.1f)
                 "crash" -> st.setView(0f, 1.75f, -7.6f, 0f, 2.0f, -11.9f)
-                "baccarat" -> st.setView(-7.5f, 2.15f, -4.6f, -7.5f, 0.95f, -7.8f)
-                "slots" -> st.setView(4.5f, 1.55f, st.pos.z, 6.45f, 1.3f, st.pos.z)
-                "videopoker" -> st.setView(4.5f, 1.55f, 6f, 6.5f, 1.35f, 6f)
+                "baccarat" -> st.setView(-7.5f, 2.3f, -4.5f, -7.5f, 0.45f, -7.9f)
+                "slots" -> st.setView(4.4f, 1.75f, st.pos.z, 6.45f, 1.0f, st.pos.z)
+                "videopoker" -> st.setView(4.4f, 1.75f, 6f, 6.5f, 1.05f, 6f)
             }
         }
     }
@@ -641,7 +643,7 @@ class World : ApplicationAdapter() {
     private fun applyHumanTransform(inst: ModelInstance, x: Float, z: Float, heading: Float, s: Float, off: Vector3) {
         inst.transform.idt()
         inst.transform.translate(x, 0f, z)
-        inst.transform.rotate(Vector3.Y, heading)
+        inst.transform.rotate(Vector3.Y, heading + 180f)
         inst.transform.scale(s, s, s)
         inst.transform.translate(-off.x, -off.y, -off.z)
     }
@@ -783,7 +785,57 @@ class World : ApplicationAdapter() {
         addStatic(ped)
         wheel = ModelInstance(Mesh3D.wheel())
         ball = ModelInstance(Mesh3D.sphere(0.095f, Color(0.95f, 0.95f, 0.95f, 1f)))
+        val rleg = ModelInstance(Mesh3D.box(3.0f, 0.85f, 1.5f, Color(0.2f, 0.15f, 0.08f, 1f)))
+        rleg.transform.setToTranslation(0f, 0.425f, -2.8f)
+        addStatic(rleg)
+        val rtop = ModelInstance(Mesh3D.boxTex(3.5f, 0.12f, 2.0f, rouletteTableTexture()))
+        rtop.transform.setToTranslation(0f, 0.91f, -2.8f)
+        addStatic(rtop)
+        val rail = ModelInstance(Mesh3D.box(3.6f, 0.08f, 0.08f, Color(0.75f, 0.58f, 0.16f, 1f)))
+        rail.transform.setToTranslation(0f, 0.99f, -1.82f)
+        addStatic(rail)
+        collider(0f, -2.8f, 1.0f)
         makeNpc(2.2f, -6.6f, -54f, Color(0.5f, 0.1f, 0.12f, 1f))
+    }
+
+    private val rouletteReds = hashSetOf(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36)
+
+    private fun rouletteTableTexture(): com.badlogic.gdx.graphics.Texture {
+        val bmp = Tex3D.drawBitmap(512, 256) { c ->
+            c.drawColor(0xFF0B4D27.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.strokeWidth = 2f
+            p.color = 0xFFE8C15A.toInt()
+            c.drawRect(4f, 4f, 508f, 252f, p)
+            val zero = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            zero.color = 0xFF0E7A3C.toInt()
+            c.drawRect(10f, 26f, 56f, 230f, zero)
+            zero.color = 0xFFFFFFFF.toInt()
+            zero.textSize = 30f
+            zero.textAlign = android.graphics.Paint.Align.CENTER
+            c.drawText("0", 33f, 138f, zero)
+            for (col in 0 until 12) {
+                for (row in 0 until 3) {
+                    val num = col * 3 + (3 - row)
+                    val x0 = 62f + col * 36f
+                    val y0 = 26f + row * 68f
+                    val cell = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                    cell.color = if (rouletteReds.contains(num)) 0xFFB3122A.toInt() else 0xFF17181E.toInt()
+                    c.drawRect(x0, y0, x0 + 34f, y0 + 66f, cell)
+                    p.color = 0xFFE8C15A.toInt()
+                    c.drawRect(x0, y0, x0 + 34f, y0 + 66f, p)
+                    zero.color = 0xFFFFFFFF.toInt()
+                    zero.textSize = 26f
+                    c.drawText(num.toString(), x0 + 17f, y0 + 42f, zero)
+                }
+            }
+            val lab = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            lab.color = 0xFFE8C15A.toInt()
+            lab.textSize = 26f
+            lab.textAlign = android.graphics.Paint.Align.CENTER
+            c.drawText("КРАСНОЕ", 256f, 244f, lab)
+        }
+        return Tex3D.mkTex(bmp)
     }
 
     private fun buildBlackjack() {
@@ -860,8 +912,12 @@ class World : ApplicationAdapter() {
             val tray = ModelInstance(Mesh3D.box(0.62f, 0.14f, 0.24f, Color(0.09f, 0.08f, 0.1f, 1f)))
             tray.transform.setToTranslation(6.6f, 0.42f, z)
             addStatic(tray)
-            val drum = ModelInstance(Mesh3D.cylinderTex(0.3f, 0.8f, drumTex, 36))
+            val drum = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
             drums.add(drum)
+            val drum2 = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
+            drums.add(drum2)
+            val drum3 = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
+            drums.add(drum3)
             makeNpc(5.6f, z - 0.5f, 70f, Color(0.2f, 0.3f, 0.2f, 1f))
         }
         drumSpeeds[1] = 1.6f
@@ -1305,6 +1361,7 @@ class World : ApplicationAdapter() {
         slotsBet = b
         slotsMsg = ""
         slotsTime = 0f
+        slotsMachine = (((playStation?.pos?.z ?: 0f) + 3f) / 3f).toInt().coerceIn(0, 2)
         for (i in 0..2) {
             drumSpeeds[i] = 720f + i * 120f
             drumStopAt[i] = 1.0f + i * 0.7f
@@ -1949,12 +2006,22 @@ class World : ApplicationAdapter() {
         } else {
             drumAngles[1] += 30f * dt
         }
-        for (i in 0..2) {
-            val z = -3f + i * 3f
-            drums[i].transform.idt()
-            drums[i].transform.translate(6.35f, 1.3f, z)
-            drums[i].transform.rotate(Vector3.X, 90f)
-            drums[i].transform.rotate(Vector3.Y, drumAngles[i])
+        for (m in 0..2) {
+            val z0 = -3f + m * 3f
+            for (r in 0..2) {
+                val idx = m * 3 + r
+                val ang = if (m == slotsMachine) drumAngles[r] else idleAngles[idx]
+                drums[idx].transform.idt()
+                drums[idx].transform.translate(6.35f, 1.3f, z0 + (r - 1) * 0.42f)
+                drums[idx].transform.rotate(Vector3.Z, 90f)
+                drums[idx].transform.rotate(Vector3.Y, ang)
+            }
+        }
+        if (!slotsSpinning) {
+            for (idx in 0..8) {
+                if (idx / 3 == slotsMachine) continue
+                idleAngles[idx] += 26f * dt
+            }
         }
     }
 
