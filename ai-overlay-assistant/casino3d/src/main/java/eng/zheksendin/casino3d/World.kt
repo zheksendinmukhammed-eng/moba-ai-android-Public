@@ -291,11 +291,11 @@ class World : ApplicationAdapter() {
     private fun bakeViews() {
         for (st in stations) {
             when (st.play) {
-                "roulette" -> st.setView(0f, 2.35f, -0.6f, 0f, 0.8f, -4.8f)
-                "blackjack" -> st.setView(0f, 2.3f, 7.2f, 0f, 0.45f, 4.2f)
-                "poker" -> st.setView(-6.5f, 2.3f, 3.2f, -6.5f, 0.45f, 0.1f)
+                "roulette" -> st.setView(0f, 2.6f, -1.2f, 0f, 0.9f, -5.2f)
+                "blackjack" -> st.setView(0f, 2.3f, 7.2f, 0f, 0.8f, 4.4f)
+                "poker" -> st.setView(-6.5f, 2.3f, 3.2f, -6.5f, 0.8f, 0.0f)
                 "crash" -> st.setView(0f, 1.75f, -7.6f, 0f, 2.0f, -11.9f)
-                "baccarat" -> st.setView(-7.5f, 2.3f, -4.5f, -7.5f, 0.45f, -7.9f)
+                "baccarat" -> st.setView(-7.5f, 2.3f, -4.5f, -7.5f, 0.8f, -7.9f)
                 "slots" -> st.setView(4.4f, 1.75f, st.pos.z, 6.45f, 1.0f, st.pos.z)
                 "videopoker" -> st.setView(4.4f, 1.75f, 6f, 6.5f, 1.05f, 6f)
             }
@@ -784,7 +784,7 @@ class World : ApplicationAdapter() {
         ped.transform.setToTranslation(0f, 0.475f, -5f)
         addStatic(ped)
         wheel = ModelInstance(Mesh3D.wheel())
-        ball = ModelInstance(Mesh3D.sphere(0.095f, Color(0.95f, 0.95f, 0.95f, 1f)))
+        ball = ModelInstance(Mesh3D.sphere(0.14f, Color(0.98f, 0.98f, 0.95f, 1f)))
         val rleg = ModelInstance(Mesh3D.box(3.0f, 0.85f, 1.5f, Color(0.2f, 0.15f, 0.08f, 1f)))
         rleg.transform.setToTranslation(0f, 0.425f, -2.8f)
         addStatic(rleg)
@@ -1024,7 +1024,10 @@ class World : ApplicationAdapter() {
             "roulette" -> {
                 val ctx = Gdx.app as android.content.Context
                 if (Bank3D.balance(ctx) <= 0) Bank3D.add(ctx, 1000)
-                if (spinT < 0f) spinRoulette(50, -1, "", true)
+                if (spinT < 0f) {
+                    val sp = rouletteSpin
+                    if (sp != null) sp(50) else spinRoulette(50, -1, "", true)
+                }
             }
             "blackjack" -> when (bjPhase) {
                 0 -> bjDeal()
@@ -1105,6 +1108,8 @@ class World : ApplicationAdapter() {
     fun currentPlay(): String? = if (state >= 1) playStation?.play else null
 
     // roulette api
+    var rouletteSpin: ((Long) -> Boolean)? = null
+
     fun spinRoulette(total: Long, numSel: Int, selType: String, aiOn: Boolean): Boolean {
         val ctx = Gdx.app as android.content.Context
         val t = total.coerceAtMost(Bank3D.balance(ctx))
@@ -1694,13 +1699,15 @@ class World : ApplicationAdapter() {
             val faceDown = bjPhase == 1 && i == 1
             val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
             val p = bjTablePos(-0.75f + i * 0.46f, -0.62f)
-            inst.transform.setToTranslation(p.x, p.y, p.z)
+            inst.transform.setToTranslation(p.x, 1.08f, p.z)
+            inst.transform.rotate(Vector3.X, 35f)
             bjCards.add(inst)
         }
         for (i in bjPlayer.indices) {
             val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
             val p = bjTablePos(-0.75f + i * 0.46f, 0.68f)
-            inst.transform.setToTranslation(p.x, p.y, p.z)
+            inst.transform.setToTranslation(p.x, 1.32f, p.z)
+            inst.transform.rotate(Vector3.X, 50f)
             bjCards.add(inst)
         }
         uiDirty = true
@@ -1710,8 +1717,9 @@ class World : ApplicationAdapter() {
         pkCards.clear()
         for (i in pkPlayer.indices) {
             val inst = ModelInstance(Mesh3D.boxTex(0.5f, 0.014f, 0.72f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
-            val p = Vector3(-6.5f - 0.85f + i * 0.54f, 0.97f, 1.05f)
+            val p = Vector3(-6.5f - 0.85f + i * 0.54f, 1.28f, 1.05f)
             inst.transform.setToTranslation(p.x, p.y, p.z)
+            inst.transform.rotate(Vector3.X, 50f)
             pkCards.add(inst)
         }
         uiDirty = true
@@ -1721,12 +1729,14 @@ class World : ApplicationAdapter() {
         bcCards.clear()
         for (i in bcPlayer.indices) {
             val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcPlayer[i].rank, bcPlayer[i].suit, false)))
-            inst.transform.setToTranslation(-8.3f + i * 0.56f, 0.99f, -6.9f)
+            inst.transform.setToTranslation(-8.3f + i * 0.56f, 1.3f, -6.9f)
+            inst.transform.rotate(Vector3.X, 50f)
             bcCards.add(inst)
         }
         for (i in bcBanker.indices) {
             val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcBanker[i].rank, bcBanker[i].suit, false)))
-            inst.transform.setToTranslation(-8.3f + i * 0.56f, 0.99f, -8.1f)
+            inst.transform.setToTranslation(-8.3f + i * 0.56f, 1.3f, -8.1f)
+            inst.transform.rotate(Vector3.X, 50f)
             bcCards.add(inst)
         }
         uiDirty = true
@@ -1934,7 +1944,7 @@ class World : ApplicationAdapter() {
         val seg = 360f / 37f
         wheel.transform.idt()
         wheel.transform.translate(0f, 1.06f, -5f)
-        wheel.transform.rotate(Vector3.X, -62f)
+        wheel.transform.rotate(Vector3.X, 58f)
         wheel.transform.rotate(Vector3.Y, wheelAngle)
 
         val ballLocal = if (spinT >= 0f) {

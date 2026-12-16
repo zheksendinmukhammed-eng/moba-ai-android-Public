@@ -248,6 +248,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
 
     private fun buildRoulettePanel(root: LinearLayout) {
         var selType = "red"
+        var selNum = 17
         var aiOn = false
 
         val panel = LinearLayout(this)
@@ -255,8 +256,22 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         panel.isClickable = true
         val info = Overlay.label(this, "", 12f, 0xFF9AA3B5.toInt())
 
+        fun typeLabel(): String = when {
+            aiOn -> "ИИ САМ"
+            selType == "num" -> "ЧИСЛО $selNum (×36)"
+            selType == "red" -> "КРАСНОЕ (×2)"
+            selType == "black" -> "ЧЁРНОЕ (×2)"
+            selType == "even" -> "ЧЁТНЫЕ (×2)"
+            selType == "odd" -> "НЕЧЁТНЫЕ (×2)"
+            selType == "low" -> "1-18 (×2)"
+            selType == "high" -> "19-36 (×2)"
+            selType == "d1" -> "1-12 (×3)"
+            selType == "d2" -> "13-24 (×3)"
+            else -> "25-36 (×3)"
+        }
+
         fun refreshInfo() {
-            info.text = "ТАП ПО СТОЛУ = КРУТИТЬ (50). ТИП: " + (if (aiOn) "ИИ САМ" else selType)
+            info.text = "ТАП ПО СТОЛУ = КРУТИТЬ (50). СТАВКА: " + typeLabel()
         }
         refreshInfo()
 
@@ -273,6 +288,12 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
             return b
         }
 
+        val numBtn = Overlay.button(this, "№: 17") {
+            selNum = (selNum + 1) % 37
+            numBtn.text = "№: $selNum"
+            refreshInfo()
+        }
+
         var aiBtn: Button? = null
         fun toggleAi() {
             aiOn = !aiOn
@@ -281,10 +302,17 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         }
         aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") { toggleAi() }
 
+        world.rouletteSpin = { bet ->
+            if (aiOn) world.spinRoulette(bet, -1, "", true)
+            else if (selType == "num") world.spinRoulette(bet, selNum, "", false)
+            else world.spinRoulette(bet, -1, selType, false)
+        }
+
         panel.addView(info)
         panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧЁТ", "even"), typeBtn("НЕЧ", "odd")))
         panel.addView(Overlay.row(this, typeBtn("1-18", "low"), typeBtn("19-36", "high"), typeBtn("1-12", "d1"), typeBtn("13-24", "d2")))
-        panel.addView(Overlay.row(this, typeBtn("25-36", "d3"), aiBtn!!, exitBtn()))
+        panel.addView(Overlay.row(this, typeBtn("25-36", "d3"), typeBtn("ЧИСЛО", "num"), numBtn, aiBtn!!))
+        panel.addView(Overlay.row(this, exitBtn()))
 
         root.addView(panel)
         panel.visibility = android.view.View.GONE
