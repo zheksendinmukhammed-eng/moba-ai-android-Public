@@ -137,6 +137,7 @@ class World : ApplicationAdapter() {
     private val drumAngles = FloatArray(3)
     private val drumSpeeds = FloatArray(3)
     private val drumStopAt = FloatArray(3)
+    private val drumStopped = BooleanArray(3)
     private val drumTarget = IntArray(3)
     private var slotsMachine = 0
     private val idleAngles = FloatArray(9)
@@ -243,6 +244,8 @@ class World : ApplicationAdapter() {
         q.add { buildDecorRich() }
 
         try { Gdx.graphics.setForegroundFPS(30) } catch (t: Throwable) {}
+
+        try { Sfx.init(Gdx.app as android.content.Context) } catch (t: Throwable) {}
 
         Gdx.input.inputProcessor = object : com.badlogic.gdx.InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -794,6 +797,11 @@ class World : ApplicationAdapter() {
         val rail = ModelInstance(Mesh3D.box(2.1f, 0.08f, 0.08f, Color(0.75f, 0.58f, 0.16f, 1f)))
         rail.transform.setToTranslation(0f, 0.99f, -0.22f)
         addStatic(rail)
+        resScreen = ModelInstance(Mesh3D.box(1.5f, 0.75f, 0.06f, Color(0.06f, 0.07f, 0.1f, 1f)))
+        resScreen.transform.setToTranslation(0f, 2.5f, -5.9f)
+        resScreen.transform.rotate(Vector3.X, 6f)
+        addStatic(resScreen)
+        updateResTexture(-1)
         collider(0f, -2f, 1.0f)
         makeNpc(2.2f, -6.6f, -54f, Color(0.5f, 0.1f, 0.12f, 1f))
     }
@@ -855,9 +863,17 @@ class World : ApplicationAdapter() {
                 c.drawPath(dia, gold)
             }
             fill.color = 0xFF073D1F.toInt()
-            c.drawRect(96f, 968f, 480f, 1016f, fill)
-            diamond(150f, 992f, 22f, 0xFFC41430.toInt())
-            diamond(350f, 992f, 22f, 0xFF15161C.toInt())
+            c.drawRect(96f, 945f, 480f, 1016f, fill)
+            fill.color = 0xFFC41430.toInt()
+            c.drawRect(100f, 949f, 246f, 1012f, fill)
+            gold.strokeWidth = 3f
+            c.drawRect(100f, 949f, 246f, 1012f, gold)
+            diamond(173f, 980f, 26f, 0xFFE0304A.toInt())
+            fill.color = 0xFF15161C.toInt()
+            c.drawRect(270f, 949f, 430f, 1012f, fill)
+            gold.strokeWidth = 3f
+            c.drawRect(270f, 949f, 430f, 1012f, gold)
+            diamond(350f, 980f, 26f, 0xFF3A3D4E.toInt())
         }
         return Tex3D.mkTex(bmp)
     }
@@ -1199,15 +1215,19 @@ class World : ApplicationAdapter() {
         if (t <= 0f) return
         val hx = ray.origin.x + ray.direction.x * t
         val hz = ray.origin.z + ray.direction.z * t
-        if (hz < -3.75f || hz > -0.25f || hx < -1f || hx > 1f) return
+        if (hz < -3.75f) {
+            if (kotlin.math.abs(hx) < 1.7f && hz > -7.5f && spinRouletteBets()) Sfx.play("whoosh")
+            return
+        }
+        if (hz > -0.25f || hx < -1f || hx > 1f) return
         val px = (hx + 1f) / 2f * 512f
         val py = (hz + 3.75f) / 3.5f * 1024f
         val key: String
         val col: Color
         when {
             px in 16f..86f && py in 40f..976f -> { key = "n0"; col = Color(0.16f, 0.55f, 0.3f, 1f) }
-            px in 100f..200f && py >= 968f -> { key = "red"; col = Color(0.8f, 0.15f, 0.2f, 1f) }
-            px in 300f..400f && py >= 968f -> { key = "black"; col = Color(0.15f, 0.15f, 0.2f, 1f) }
+            px in 96f..250f && py >= 945f -> { key = "red"; col = Color(0.8f, 0.15f, 0.2f, 1f) }
+            px in 266f..434f && py >= 945f -> { key = "black"; col = Color(0.15f, 0.15f, 0.2f, 1f) }
             px in 96f..480f && py in 40f..976f -> {
                 val c = ((px - 96f) / 128f).toInt().coerceIn(0, 2)
                 val r = ((py - 40f) / 78f).toInt().coerceIn(0, 11)
@@ -1224,6 +1244,7 @@ class World : ApplicationAdapter() {
         val chip = ModelInstance(Mesh3D.cylinder(0.07f, 0.03f, col, 16))
         chip.transform.setToTranslation(hx, 0.99f, hz)
         rouletteChips.add(chip)
+        Sfx.play("chip")
         onMsg?.invoke("СТАВКА $amt → $key (ВСЕГО " + rouletteBets.values.sum() + ")", 0xFFFFD54F.toInt())
         uiDirty = true
     }
@@ -1283,12 +1304,14 @@ class World : ApplicationAdapter() {
         bjTimer = 0.8f
         bjMsg = ""
         bjWin = 0
+        Sfx.play("card")
         rebuildBjCards()
     }
 
     fun bjHit() {
         if (bjPhase != 1) return
         bjPlayer.add(bjDeck.draw())
+        Sfx.play("card")
         rebuildBjCards()
         if (bjHandValue(bjPlayer) > 21) bjEnd("ПЕРЕБОР — ПРОИГРЫШ", 0)
     }
@@ -1382,6 +1405,7 @@ class World : ApplicationAdapter() {
         bjMsg = text
         bjWin = netWin
         bjPhase = 3
+        if (netWin > 0) Sfx.play("win") else Sfx.play("lose", 0.7f)
     }
 
     private fun bjDealerTurn() {
@@ -1498,6 +1522,7 @@ class World : ApplicationAdapter() {
         for (i in 0..2) {
             drumSpeeds[i] = 720f + i * 120f
             drumStopAt[i] = 1.0f + i * 0.7f
+            drumStopped[i] = false
             drumTarget[i] = Random.nextInt(symbols.size)
         }
         slotsSpinning = true
@@ -1528,8 +1553,10 @@ class World : ApplicationAdapter() {
             Bank3D.add(ctx, win)
             slotsMsg = "ВЫИГРЫШ $win"
             celebrate(6.8f, 1.5f, 0f)
+            Sfx.play("win")
         } else {
             slotsMsg = "НЕ ПОВЕЗЛО"
+            Sfx.play("lose", 0.6f)
         }
     }
 
@@ -1551,6 +1578,7 @@ class World : ApplicationAdapter() {
         crashT = 0f
         crashPhase = 1
         crashMsg = "ЛЕТИТ..."
+        Sfx.play("click")
     }
 
     fun crashCashout() {
@@ -1560,6 +1588,7 @@ class World : ApplicationAdapter() {
         Bank3D.add(Gdx.app as android.content.Context, win)
         crashMsg = "ЗАБРАЛ x" + String.format("%.2f", m) + " → +" + (win - crashBet)
         celebrate(0f, 2.4f, -11.5f)
+        Sfx.play("win")
         crashPhase = 0
         updateCrashTexture("x" + String.format("%.2f", m), 0xFF00E5B0.toInt())
     }
@@ -1640,8 +1669,10 @@ class World : ApplicationAdapter() {
             Bank3D.add(ctx, win)
             bcMsg = outcome + " → +" + (win - bcBet)
             celebrate(-7.5f, 1.2f, -7.5f)
+            Sfx.play("win")
         } else {
             bcMsg = outcome + " — ПРОИГРЫШ"
+            Sfx.play("lose", 0.7f)
         }
         rebuildBcCards()
         bcPhase = 2
@@ -1695,6 +1726,7 @@ class World : ApplicationAdapter() {
         for (i in 0 until 5) vpHand.add(vpDeck.draw())
         vpPhase = 1
         vpMsg = "ЖМИ ЗАМЕНИТЬ ПО ИИ"
+        Sfx.play("card")
         updateVpTexture(vpHand, "ЗАМЕНИТЬ ПО ИИ", 0xFF9FD8FF.toInt())
         uiDirty = true
     }
@@ -1703,6 +1735,7 @@ class World : ApplicationAdapter() {
         if (vpPhase != 1) return
         val holds = aiHolds(vpHand)
         for (i in vpHand.indices) if (!holds[i]) vpHand[i] = vpDeck.draw()
+        Sfx.play("card")
         val m = VideoPoker.payoutMultiplier(vpHand)
         val win = vpBet * m
         vpPhase = 2
@@ -1711,9 +1744,11 @@ class World : ApplicationAdapter() {
             vpMsg = VideoPoker.name(m) + " → +" + win
             updateVpTexture(vpHand, VideoPoker.name(m) + " x" + m, 0xFF00E5B0.toInt())
             celebrate(6.55f, 1.6f, 6f)
+            Sfx.play("win")
         } else {
             vpMsg = "НЕТ ВЫИГРЫША"
             updateVpTexture(vpHand, "НЕТ ВЫИГРЫША", 0xFFFF7086.toInt())
+            Sfx.play("lose", 0.6f)
         }
         if (vpAuto) vpAutoTimer = 2.2f
         uiDirty = true
@@ -2040,11 +2075,39 @@ class World : ApplicationAdapter() {
 
     private var rouletteA0 = 0f
     private var rouletteTarget = 0f
+    private var rouletteTickAcc = 0f
+    private lateinit var resScreen: ModelInstance
+    private var resTex: com.badlogic.gdx.graphics.Texture? = null
+
+    private fun updateResTexture(num: Int) {
+        try {
+            resTex?.dispose()
+            val col = if (num == 0) 0xFF00E5B0.toInt() else if (rouletteReds.contains(num)) 0xFFFF6B7E.toInt() else 0xFFE8C15A.toInt()
+            val name = when {
+                num == 0 -> "ЗЕРО"
+                rouletteReds.contains(num) -> "КРАСНОЕ"
+                else -> "ЧЁРНОЕ"
+            }
+            val t = if (num < 0) Tex3D.textTextureDyn2("РУЛЕТКА", "ТАП ПО КОЛЕСУ = КРУТИТЬ", 512, 256, 90f, 46f, 0xFFE8C15A.toInt(), 0xFF101418.toInt())
+            else Tex3D.textTextureDyn2(num.toString(), name, 512, 256, 150f, 70f, col, 0xFF101418.toInt())
+            t.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear)
+            resTex = t
+            resScreen.materials.first().set(TextureAttribute.createDiffuse(t))
+        } catch (tt: Throwable) {
+            addLog("resTex: " + tt.javaClass.simpleName)
+        }
+    }
 
     private fun updateRoulette(dt: Float) {
         if (spinT >= 0f) {
             spinT += dt
             val t = (spinT / 5.5f).coerceIn(0f, 1f)
+            rouletteTickAcc += dt
+            val tickGap = 0.04f + 0.34f * t * t
+            if (rouletteTickAcc >= tickGap) {
+                rouletteTickAcc = 0f
+                Sfx.play("tick", 0.7f)
+            }
             wheelAngle = rouletteA0 + (rouletteTarget - rouletteA0) * easeOutCubic(t)
             if (spinT >= 5.5f) {
                 spinT = -1f
@@ -2053,9 +2116,14 @@ class World : ApplicationAdapter() {
                 for ((type, amt) in rouletteBets) win += Roulette.payout(resultNum, type, amt)
                 rouletteBets.clear()
                 rouletteChips.clear()
+                Sfx.play("ball")
+                updateResTexture(resultNum)
                 if (win > 0) {
                     Bank3D.add(ctx, win)
                     celebrate(0f, 1.3f, -5f)
+                    Sfx.play("bigwin")
+                } else {
+                    Sfx.play("lose", 0.7f)
                 }
                 onMsg?.invoke(
                     if (win > 0) "ВЫПАЛО $resultNum — ВЫИГРЫШ $win" else "ВЫПАЛО $resultNum — ПРОИГРЫШ",
@@ -2116,6 +2184,10 @@ class World : ApplicationAdapter() {
                     drumAngles[i] += drumSpeeds[i] * dt
                     allStopped = false
                 } else {
+                    if (!drumStopped[i]) {
+                        drumStopped[i] = true
+                        Sfx.play("reel", 0.8f)
+                    }
                     val final = -drumTarget[i] * 60f
                     var cur = drumAngles[i]
                     var delta = final - cur
@@ -2175,6 +2247,7 @@ class World : ApplicationAdapter() {
                 crashPhase = 0
                 shakeT = 0.5f
                 crashMsg = "ВЗРЫВ НА x" + String.format("%.2f", crashAt) + " — ПРОИГРЫШ"
+                Sfx.play("lose")
                 updateCrashTexture("ВЗРЫВ", 0xFFFF5252.toInt())
                 onMsg?.invoke(crashMsg, 0xFFFF5252.toInt())
                 uiDirty = true

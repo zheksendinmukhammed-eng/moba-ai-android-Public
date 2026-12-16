@@ -332,11 +332,30 @@ object Mesh3D {
     }
 
     fun boxTex(w: Float, h: Float, d: Float, tex: Texture): Model {
-        val key = "bt:" + w + ":" + h + ":" + d + ":" + tex.hashCode()
+        val key = "bt2:" + w + ":" + h + ":" + d + ":" + tex.hashCode()
         val cached = cache[key]
         if (cached != null) return cached
         val mat = Material(TextureAttribute.createDiffuse(tex))
-        val model = ModelBuilder().createBox(w, h, d, mat, ATTRS)
+        val mb = ModelBuilder()
+        mb.begin()
+        val part = mb.part("bx", GL20.GL_TRIANGLES, ATTRS, mat)
+        val hw = w / 2f
+        val hh = h / 2f
+        val hd = d / 2f
+        val x0 = -hw; val x1 = hw
+        val y0 = -hh; val y1 = hh
+        val z0 = -hd; val z1 = hd
+        fun vi(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, u: Float, v: Float): com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo {
+            return com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo()
+                .set(null, null, null, null).setPos(x, y, z).setNor(nx, ny, nz).setUV(u, v)
+        }
+        part.rect(vi(x0, y0, z1, 0f, 0f, 1f, 0f, 0f), vi(x1, y0, z1, 0f, 0f, 1f, 1f, 0f), vi(x1, y1, z1, 0f, 0f, 1f, 1f, 1f), vi(x0, y1, z1, 0f, 0f, 1f, 0f, 1f))
+        part.rect(vi(x1, y0, z0, 0f, 0f, -1f, 0f, 0f), vi(x0, y0, z0, 0f, 0f, -1f, 1f, 0f), vi(x0, y1, z0, 0f, 0f, -1f, 1f, 1f), vi(x1, y1, z0, 0f, 0f, -1f, 0f, 1f))
+        part.rect(vi(x1, y0, z1, 1f, 0f, 0f, 0f, 0f), vi(x1, y0, z0, 1f, 0f, 0f, 1f, 0f), vi(x1, y1, z0, 1f, 0f, 0f, 1f, 1f), vi(x1, y1, z1, 1f, 0f, 0f, 0f, 1f))
+        part.rect(vi(x0, y0, z0, -1f, 0f, 0f, 0f, 0f), vi(x0, y0, z1, -1f, 0f, 0f, 1f, 0f), vi(x0, y1, z1, -1f, 0f, 0f, 1f, 1f), vi(x0, y1, z0, -1f, 0f, 0f, 0f, 1f))
+        part.rect(vi(x0, y1, z1, 0f, 1f, 0f, 0f, 0f), vi(x1, y1, z1, 0f, 1f, 0f, 1f, 0f), vi(x1, y1, z0, 0f, 1f, 0f, 1f, 1f), vi(x0, y1, z0, 0f, 1f, 0f, 0f, 1f))
+        part.rect(vi(x0, y0, z0, 0f, -1f, 0f, 0f, 0f), vi(x1, y0, z0, 0f, -1f, 0f, 1f, 0f), vi(x1, y0, z1, 0f, -1f, 0f, 1f, 1f), vi(x0, y0, z1, 0f, -1f, 0f, 0f, 1f))
+        val model = mb.end()
         cache[key] = model
         return model
     }
@@ -416,6 +435,15 @@ object Mesh3D {
             node.rotation.setFromAxisRad(Vector3.Y, -a)
             val part = mb.part("p" + i, GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(color)))
             BoxShapeBuilder.build(part, 0.15f, 0.07f, 0.42f)
+        }
+        for (i in 0 until 37) {
+            val node = mb.node()
+            node.id = "fret" + i
+            val a = MathUtils.degreesToRadians * (i * seg)
+            node.translation.set(MathUtils.cos(a) * 0.8f, 0.05f, MathUtils.sin(a) * 0.8f)
+            node.rotation.setFromAxisRad(Vector3.Y, -a)
+            val part = mb.part("fr" + i, GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(Color(0.85f, 0.70f, 0.28f, 1f))))
+            BoxShapeBuilder.build(part, 0.035f, 0.1f, 0.44f)
         }
         val rimNode = mb.node()
         rimNode.id = "rim"
@@ -538,7 +566,10 @@ object Overlay {
         b.includeFontPadding = false
         b.isClickable = true
         b.background = panelBg(activity, 0xE6182032.toInt(), 0xFFE8C15A.toInt(), 0x55)
-        b.setOnClickListener { action() }
+        b.setOnClickListener {
+            Sfx.play("click", 0.8f)
+            action()
+        }
         return b
     }
 

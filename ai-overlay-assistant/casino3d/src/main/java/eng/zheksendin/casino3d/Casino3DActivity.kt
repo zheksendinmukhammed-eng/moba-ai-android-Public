@@ -247,30 +247,12 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     }
 
     private fun buildRoulettePanel(root: LinearLayout) {
-        val chips = longArrayOf(25L, 50L, 100L, 250L, 500L)
-        var ci = 0
-
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.isClickable = true
-        val info = Overlay.label(this, "ТАП ПО СТОЛУ = ПОСТАВИТЬ ФИШКУ. КРУТИТЬ — КНОПКА", 12f, 0xFF9AA3B5.toInt())
-
-        var chipBtn: Button? = null
-        fun cycleChip() {
-            ci = (ci + 1) % chips.size
-            world.rouletteChip = chips[ci]
-            chipBtn?.text = "ФИШКА: " + chips[ci]
-        }
-        chipBtn = Overlay.button(this, "ФИШКА: 25") { cycleChip() }
-        world.rouletteChip = 25L
-
-        val spinBtn = Overlay.button(this, "КРУТИТЬ") {
-            if (!world.spinRouletteBets()) info.text = "СНАЧАЛА ПОСТАВЬ ФИШКИ НА СТОЛ!"
-            refreshBalance()
-        }
+        val info = Overlay.label(this, "ТАП ПО СТОЛУ = ФИШКА 25. ТАП ПО КОЛЕСУ = КРУТИТЬ", 12f, 0xFF9AA3B5.toInt())
 
         panel.addView(info)
-        panel.addView(Overlay.row(this, chipBtn, spinBtn))
         panel.addView(Overlay.row(this, exitBtn()))
 
         root.addView(panel)
