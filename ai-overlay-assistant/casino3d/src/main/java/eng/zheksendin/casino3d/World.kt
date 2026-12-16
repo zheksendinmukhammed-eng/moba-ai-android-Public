@@ -2047,14 +2047,18 @@ class World : ApplicationAdapter() {
         }
     }
 
+    private fun easeInOutCubic(t: Float): Float =
+        if (t < 0.5f) 4f * t * t * t else 1f - MathUtils.pow(-(2f * t - 2f), 3f) / 2f
+
     private fun updateCameraAndWalk(dt: Float) {
         if (state == 1 || state == 3) {
-            transT += dt / 1.1f
+            transT += dt / 1.7f
             val t = transT.coerceIn(0f, 1f)
-            val e = easeOutCubic(t)
+            val e = easeInOutCubic(t)
+            val lift = MathUtils.sin(MathUtils.degreesToRadians * 180f * t) * 0.85f
             cam.position.set(
                 camFrom.x + (camTo.x - camFrom.x) * e,
-                camFrom.y + (camTo.y - camFrom.y) * e,
+                camFrom.y + (camTo.y - camFrom.y) * e + lift,
                 camFrom.z + (camTo.z - camFrom.z) * e
             )
             lookCur.set(
@@ -2073,8 +2077,8 @@ class World : ApplicationAdapter() {
         } else if (state == 2) {
             val st = playStation
             if (st != null) {
-                val sway = MathUtils.sin(time * 0.7f) * 0.08f
-                cam.position.set(st.viewPos.x + sway, st.viewPos.y, st.viewPos.z)
+                val sway = MathUtils.sin(time * 0.5f) * 0.03f
+                cam.position.set(st.viewPos.x + sway, st.viewPos.y + MathUtils.sin(time * 0.8f) * 0.02f, st.viewPos.z)
                 lookCur.set(st.viewLook)
             }
         } else {
