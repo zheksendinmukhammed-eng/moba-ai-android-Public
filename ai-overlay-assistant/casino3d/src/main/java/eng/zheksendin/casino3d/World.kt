@@ -2047,8 +2047,10 @@ class World : ApplicationAdapter() {
         }
     }
 
-    private fun easeInOutCubic(t: Float): Float =
-        if (t < 0.5f) 4f * t * t * t else 1f - MathUtils.pow(-(2f * t - 2f), 3f) / 2f
+    private fun easeInOutCubic(t: Float): Float {
+        val u = -2f * t + 2f
+        return if (t < 0.5f) 4f * t * t * t else 1f - u * u * u / 2f
+    }
 
     private fun updateCameraAndWalk(dt: Float) {
         if (state == 1 || state == 3) {
