@@ -288,11 +288,13 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
             return b
         }
 
-        val numBtn = Overlay.button(this, "№: 17") {
+        var numBtn: Button? = null
+        fun cycleNum() {
             selNum = (selNum + 1) % 37
-            numBtn.text = "№: $selNum"
+            numBtn?.text = "№: $selNum"
             refreshInfo()
         }
+        numBtn = Overlay.button(this, "№: 17") { cycleNum() }
 
         var aiBtn: Button? = null
         fun toggleAi() {
@@ -311,7 +313,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         panel.addView(info)
         panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧЁТ", "even"), typeBtn("НЕЧ", "odd")))
         panel.addView(Overlay.row(this, typeBtn("1-18", "low"), typeBtn("19-36", "high"), typeBtn("1-12", "d1"), typeBtn("13-24", "d2")))
-        panel.addView(Overlay.row(this, typeBtn("25-36", "d3"), typeBtn("ЧИСЛО", "num"), numBtn, aiBtn!!))
+        panel.addView(Overlay.row(this, typeBtn("25-36", "d3"), typeBtn("ЧИСЛО", "num"), numBtn!!, aiBtn!!))
         panel.addView(Overlay.row(this, exitBtn()))
 
         root.addView(panel)
