@@ -166,7 +166,7 @@ class World : ApplicationAdapter() {
     private val bcDeck = Deck(8)
     private val bcPlayer = ArrayList<Card>()
     private val bcBanker = ArrayList<Card>()
-    private var bcBet = 50L
+    private var bcBet = 25L
     private var bcBetType = "banker"
     private var bcPhase = 0
     private var bcAi = false
@@ -801,39 +801,79 @@ class World : ApplicationAdapter() {
     private val rouletteReds = hashSetOf(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36)
 
     private fun rouletteTableTexture(): com.badlogic.gdx.graphics.Texture {
-        val bmp = Tex3D.drawBitmap(512, 256) { c ->
-            c.drawColor(0xFF0B4D27.toInt())
-            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            p.strokeWidth = 2f
-            p.color = 0xFFE8C15A.toInt()
-            c.drawRect(4f, 4f, 508f, 252f, p)
-            val zero = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            zero.color = 0xFF0E7A3C.toInt()
-            c.drawRect(10f, 26f, 56f, 230f, zero)
-            zero.color = 0xFFFFFFFF.toInt()
-            zero.textSize = 30f
-            zero.textAlign = android.graphics.Paint.Align.CENTER
-            c.drawText("0", 33f, 138f, zero)
-            for (col in 0 until 12) {
-                for (row in 0 until 3) {
+        val W = 1024
+        val H = 512
+        val bmp = Tex3D.drawBitmap(W, H) { c ->
+            c.drawColor(0xFF0A5A2E.toInt())
+            val gold = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            gold.style = android.graphics.Paint.Style.STROKE
+            gold.strokeWidth = 5f
+            gold.color = 0xFFE8C15A.toInt()
+            c.drawRect(8f, 8f, (W - 8).toFloat(), (H - 8).toFloat(), gold)
+            val numP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            numP.color = 0xFFFFFFFF.toInt()
+            numP.textSize = 44f
+            numP.textAlign = android.graphics.Paint.Align.CENTER
+            numP.isFakeBoldText = true
+            val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            val zeroL = 70f
+            for (row in 0 until 3) {
+                for (col in 0 until 12) {
                     val num = col * 3 + (3 - row)
-                    val x0 = 62f + col * 36f
-                    val y0 = 26f + row * 68f
-                    val cell = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                    cell.color = if (rouletteReds.contains(num)) 0xFFB3122A.toInt() else 0xFF17181E.toInt()
-                    c.drawRect(x0, y0, x0 + 34f, y0 + 66f, cell)
-                    p.color = 0xFFE8C15A.toInt()
-                    c.drawRect(x0, y0, x0 + 34f, y0 + 66f, p)
-                    zero.color = 0xFFFFFFFF.toInt()
-                    zero.textSize = 26f
-                    c.drawText(num.toString(), x0 + 17f, y0 + 42f, zero)
+                    val x0 = 24f + zeroL + 6f + col * 64f
+                    val y0 = 40f + row * 120f
+                    fill.color = if (rouletteReds.contains(num)) 0xFFC41430.toInt() else 0xFF15161C.toInt()
+                    c.drawRect(x0, y0, x0 + 60f, y0 + 114f, fill)
+                    gold.strokeWidth = 3f
+                    c.drawRect(x0, y0, x0 + 60f, y0 + 114f, gold)
+                    c.drawText(num.toString(), x0 + 30f, y0 + 74f, numP)
                 }
             }
-            val lab = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            lab.color = 0xFFE8C15A.toInt()
-            lab.textSize = 26f
-            lab.textAlign = android.graphics.Paint.Align.CENTER
-            c.drawText("КРАСНОЕ", 256f, 244f, lab)
+            fill.color = 0xFF0E7A3C.toInt()
+            c.drawRect(24f, 40f, 24f + zeroL, 40f + 354f, fill)
+            gold.strokeWidth = 3f
+            c.drawRect(24f, 40f, 24f + zeroL, 40f + 354f, gold)
+            c.drawText("0", 24f + zeroL / 2f, 40f + 200f, numP)
+            val labP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            labP.color = 0xFFFFFFFF.toInt()
+            labP.textSize = 34f
+            labP.textAlign = android.graphics.Paint.Align.CENTER
+            val dozens = listOf("1-12", "13-24", "25-36")
+            for (d in 0 until 3) {
+                val x0 = 24f + zeroL + 6f + d * 256f
+                fill.color = 0xFF123322.toInt()
+                c.drawRect(x0, 408f, x0 + 252f, 466f, fill)
+                gold.strokeWidth = 3f
+                c.drawRect(x0, 408f, x0 + 252f, 466f, gold)
+                labP.color = 0xFFE8C15A.toInt()
+                c.drawText(dozens[d], x0 + 126f, 448f, labP)
+            }
+            val dP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            dP.textSize = 40f
+            dP.textAlign = android.graphics.Paint.Align.CENTER
+            dP.isFakeBoldText = true
+            fill.color = 0xFFC41430.toInt()
+            c.drawRect(24f, 40f + 354f + 14f, 24f + zeroL, 466f, fill)
+            gold.strokeWidth = 3f
+            c.drawRect(24f, 40f + 354f + 14f, 24f + zeroL, 466f, gold)
+            dP.color = 0xFFFFFFFF.toInt()
+            c.drawText("2:1", 24f + zeroL / 2f, 448f, dP)
+            val dia = android.graphics.Path()
+            fun diamond(cx: Float, cy: Float, r: Float, color: Int) {
+                dia.reset()
+                dia.moveTo(cx, cy - r)
+                dia.lineTo(cx + r, cy)
+                dia.lineTo(cx, cy + r)
+                dia.lineTo(cx - r, cy)
+                dia.close()
+                fill.color = color
+                c.drawPath(dia, fill)
+            }
+            diamond(880f, 437f, 24f, 0xFFC41430.toInt())
+            diamond(950f, 437f, 24f, 0xFF15161C.toInt())
+            labP.color = 0xFFE8C15A.toInt()
+            labP.textSize = 30f
+            c.drawText("КРАСНОЕ", 760f, 448f, labP)
         }
         return Tex3D.mkTex(bmp)
     }
@@ -847,7 +887,7 @@ class World : ApplicationAdapter() {
         val top = ModelInstance(Mesh3D.boxTex(3.4f, 0.12f, 2.2f, Tex3D.feltTexture()))
         top.transform.setToTranslation(0f, 0.91f, 4.5f)
         addStatic(top)
-        val shoe = ModelInstance(Mesh3D.boxTex(0.56f, 0.1f, 0.8f, Tex3D.cardTexture(2, 0, true)))
+        val shoe = ModelInstance(Mesh3D.boxTex(0.3f, 0.1f, 0.42f, Tex3D.cardTexture(2, 0, true)))
         shoe.transform.setToTranslation(1.3f, 1.02f, 3.8f)
         addStatic(shoe)
         makeNpc(0f, 3.2f, 0f, Color(0.85f, 0.85f, 0.9f, 1f), dealer = true)
@@ -867,11 +907,11 @@ class World : ApplicationAdapter() {
         makeNpc(-5.1f, -0.7f, -49f, Color(0.1f, 0.4f, 0.35f, 1f))
         for (i in 0 until 3) {
             for (k in 0 until 2) {
-                val cd = ModelInstance(Mesh3D.boxTex(0.5f, 0.014f, 0.72f, Tex3D.cardTexture(2, 0, true)))
+                val cd = ModelInstance(Mesh3D.boxTex(0.25f, 0.014f, 0.36f, Tex3D.cardTexture(2, 0, true)))
                 val ang = MathUtils.degreesToRadians * (-45f + i * 45f)
                 val bx = -6.5f + MathUtils.sin(ang) * 0.9f
                 val bz = 0.5f - MathUtils.cos(ang) * 0.9f
-                cd.transform.setToTranslation(bx + k * 0.24f, 0.97f, bz)
+                cd.transform.setToTranslation(bx + k * 0.13f, 0.97f, bz)
                 addStatic(cd)
             }
         }
@@ -912,11 +952,11 @@ class World : ApplicationAdapter() {
             val tray = ModelInstance(Mesh3D.box(0.62f, 0.14f, 0.24f, Color(0.09f, 0.08f, 0.1f, 1f)))
             tray.transform.setToTranslation(6.6f, 0.42f, z)
             addStatic(tray)
-            val drum = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
+            val drum = ModelInstance(Mesh3D.cylinderTex(0.4f, 0.3f, drumTex, 36))
             drums.add(drum)
-            val drum2 = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
+            val drum2 = ModelInstance(Mesh3D.cylinderTex(0.4f, 0.3f, drumTex, 36))
             drums.add(drum2)
-            val drum3 = ModelInstance(Mesh3D.cylinderTex(0.34f, 0.26f, drumTex, 36))
+            val drum3 = ModelInstance(Mesh3D.cylinderTex(0.4f, 0.3f, drumTex, 36))
             drums.add(drum3)
             makeNpc(5.6f, z - 0.5f, 70f, Color(0.2f, 0.3f, 0.2f, 1f))
         }
@@ -996,17 +1036,61 @@ class World : ApplicationAdapter() {
         val tray = ModelInstance(Mesh3D.box(0.62f, 0.14f, 0.24f, Color(0.09f, 0.08f, 0.1f, 1f)))
         tray.transform.setToTranslation(6.6f, 0.42f, 6f)
         addStatic(tray)
-        vpScreen = ModelInstance(Mesh3D.box(1.0f, 0.7f, 0.06f, Color(0.03f, 0.05f, 0.09f, 1f)))
-        vpScreen.transform.setToTranslation(6.66f, 1.42f, 6f)
+        vpScreen = ModelInstance(Mesh3D.box(1.3f, 0.85f, 0.06f, Color(0.03f, 0.05f, 0.09f, 1f)))
+        vpScreen.transform.setToTranslation(6.66f, 1.48f, 6f)
         vpScreen.transform.rotate(Vector3.Y, -90f)
         addStatic(vpScreen)
         makeNpc(5.6f, 5.5f, 70f, Color(0.3f, 0.2f, 0.1f, 1f))
-        updateVpTexture("J O K E R S  O R  B E T T E R", "СТАВКА 10", 0xFF9FD8FF.toInt())
+        updateVpTexture(null, "СТАВКА 10", 0xFF9FD8FF.toInt())
     }
 
-    private fun updateVpTexture(cards: String, status: String, color: Int) {
+    private fun updateVpTexture(hand: List<Card>?, status: String, color: Int) {
         vpTex?.dispose()
-        vpTex = Tex3D.textTextureDyn2(cards, status, 512, 256, 72f, 52f, color, 0xFF04101E.toInt())
+        val W = 1024
+        val H = 640
+        val bmp = Tex3D.drawBitmap(W, H) { c ->
+            c.drawColor(0xFF04101E.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = 0xFF9FD8FF.toInt()
+            p.textSize = 44f
+            p.textAlign = android.graphics.Paint.Align.CENTER
+            p.isFakeBoldText = true
+            c.drawText("J O K E R S  O R  B E T T E R", W / 2f, 56f, p)
+            val cw = 170f
+            val ch = 250f
+            val gap = (W - 5 * cw) / 6f
+            for (i in 0 until 5) {
+                val x0 = gap + i * (cw + gap)
+                val y0 = 110f
+                if (hand == null || i >= hand.size) {
+                    p.color = 0xFF12283F.toInt()
+                    p.style = android.graphics.Paint.Style.FILL
+                    c.drawRoundRect(x0, y0, x0 + cw, y0 + ch, 16f, 16f, p)
+                    continue
+                }
+                val cd = hand[i]
+                val col = if (cd.isRed) 0xFFD23A4E.toInt() else 0xFF22252F.toInt()
+                p.style = android.graphics.Paint.Style.FILL
+                p.color = 0xFFF5F2EA.toInt()
+                c.drawRoundRect(x0, y0, x0 + cw, y0 + ch, 16f, 16f, p)
+                p.color = col
+                p.textSize = 64f
+                p.textAlign = android.graphics.Paint.Align.LEFT
+                c.drawText(cd.label, x0 + 14f, y0 + 70f, p)
+                c.drawText(cd.suitChar, x0 + 14f, y0 + 135f, p)
+                p.textSize = 120f
+                p.textAlign = android.graphics.Paint.Align.CENTER
+                val fm = p.fontMetrics
+                c.drawText(cd.suitChar, x0 + cw * 0.62f, y0 + ch * 0.72f - (fm.ascent + fm.descent) / 2f, p)
+            }
+            p.style = android.graphics.Paint.Style.FILL
+            p.color = color
+            p.textSize = 58f
+            p.textAlign = android.graphics.Paint.Align.CENTER
+            c.drawText(status, W / 2f, H - 60f, p)
+        }
+        vpTex = Tex3D.mkTex(bmp)
+        vpTex.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear)
         vpScreen.materials.first().set(TextureAttribute.createDiffuse(vpTex))
     }
 
@@ -1026,7 +1110,7 @@ class World : ApplicationAdapter() {
                 if (Bank3D.balance(ctx) <= 0) Bank3D.add(ctx, 1000)
                 if (spinT < 0f) {
                     val sp = rouletteSpin
-                    if (sp != null) sp(50) else spinRoulette(50, -1, "", true)
+                    if (sp != null) sp(25) else spinRoulette(25, -1, "", true)
                 }
             }
             "blackjack" -> when (bjPhase) {
@@ -1102,6 +1186,9 @@ class World : ApplicationAdapter() {
             walkPos.z - MathUtils.cos(MathUtils.degreesToRadians * yaw))
         transT = 0f
         state = 3
+        bjCards.clear()
+        pkCards.clear()
+        bcCards.clear()
         onState?.invoke()
     }
 
@@ -1567,7 +1654,7 @@ class World : ApplicationAdapter() {
         for (i in 0 until 5) vpHand.add(vpDeck.draw())
         vpPhase = 1
         vpMsg = "ЖМИ ЗАМЕНИТЬ ПО ИИ"
-        updateVpTexture(cardsLine(vpHand), "ЗАМЕНИТЬ ПО ИИ", 0xFF9FD8FF.toInt())
+        updateVpTexture(vpHand, "ЗАМЕНИТЬ ПО ИИ", 0xFF9FD8FF.toInt())
         uiDirty = true
     }
 
@@ -1581,11 +1668,11 @@ class World : ApplicationAdapter() {
         if (win > 0) {
             Bank3D.add(Gdx.app as android.content.Context, win)
             vpMsg = VideoPoker.name(m) + " → +" + win
-            updateVpTexture(cardsLine(vpHand), VideoPoker.name(m) + " x" + m, 0xFF00E5B0.toInt())
+            updateVpTexture(vpHand, VideoPoker.name(m) + " x" + m, 0xFF00E5B0.toInt())
             celebrate(6.55f, 1.6f, 6f)
         } else {
             vpMsg = "НЕТ ВЫИГРЫША"
-            updateVpTexture(cardsLine(vpHand), "НЕТ ВЫИГРЫША", 0xFFFF7086.toInt())
+            updateVpTexture(vpHand, "НЕТ ВЫИГРЫША", 0xFFFF7086.toInt())
         }
         if (vpAuto) vpAutoTimer = 2.2f
         uiDirty = true
@@ -1595,7 +1682,7 @@ class World : ApplicationAdapter() {
         vpPhase = 0
         vpHand.clear()
         vpMsg = "СТАВКА 10 — РАЗДАТЬ"
-        updateVpTexture("J O K E R S  O R  B E T T E R", "СТАВКА 10", 0xFF9FD8FF.toInt())
+        updateVpTexture(null, "СТАВКА 10", 0xFF9FD8FF.toInt())
         uiDirty = true
     }
 
@@ -1697,17 +1784,15 @@ class World : ApplicationAdapter() {
         bjCards.clear()
         for (i in bjDealer.indices) {
             val faceDown = bjPhase == 1 && i == 1
-            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
-            val p = bjTablePos(-0.75f + i * 0.46f, -0.62f)
-            inst.transform.setToTranslation(p.x, 1.08f, p.z)
-            inst.transform.rotate(Vector3.X, 35f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.28f, 0.4f, 0.014f, Tex3D.cardTexture(bjDealer[i].rank, bjDealer[i].suit, faceDown)))
+            val p = bjTablePos(-0.55f + i * 0.34f, -0.62f)
+            inst.transform.setToTranslation(p.x, 1.12f, p.z)
             bjCards.add(inst)
         }
         for (i in bjPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
-            val p = bjTablePos(-0.75f + i * 0.46f, 0.68f)
-            inst.transform.setToTranslation(p.x, 1.32f, p.z)
-            inst.transform.rotate(Vector3.X, 50f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.28f, 0.4f, 0.014f, Tex3D.cardTexture(bjPlayer[i].rank, bjPlayer[i].suit, false)))
+            val p = bjTablePos(-0.5f + i * 0.32f, 0.68f)
+            inst.transform.setToTranslation(p.x, 1.15f, p.z)
             bjCards.add(inst)
         }
         uiDirty = true
@@ -1716,10 +1801,9 @@ class World : ApplicationAdapter() {
     private fun rebuildPokerCards() {
         pkCards.clear()
         for (i in pkPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.5f, 0.014f, 0.72f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
-            val p = Vector3(-6.5f - 0.85f + i * 0.54f, 1.28f, 1.05f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.25f, 0.36f, 0.014f, Tex3D.cardTexture(pkPlayer[i].rank, pkPlayer[i].suit, false)))
+            val p = Vector3(-6.5f - 0.45f + i * 0.28f, 1.15f, 1.05f)
             inst.transform.setToTranslation(p.x, p.y, p.z)
-            inst.transform.rotate(Vector3.X, 50f)
             pkCards.add(inst)
         }
         uiDirty = true
@@ -1728,15 +1812,13 @@ class World : ApplicationAdapter() {
     private fun rebuildBcCards() {
         bcCards.clear()
         for (i in bcPlayer.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcPlayer[i].rank, bcPlayer[i].suit, false)))
-            inst.transform.setToTranslation(-8.3f + i * 0.56f, 1.3f, -6.9f)
-            inst.transform.rotate(Vector3.X, 50f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.28f, 0.4f, 0.014f, Tex3D.cardTexture(bcPlayer[i].rank, bcPlayer[i].suit, false)))
+            inst.transform.setToTranslation(-8.4f + i * 0.32f, 1.15f, -6.9f)
             bcCards.add(inst)
         }
         for (i in bcBanker.indices) {
-            val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(bcBanker[i].rank, bcBanker[i].suit, false)))
-            inst.transform.setToTranslation(-8.3f + i * 0.56f, 1.3f, -8.1f)
-            inst.transform.rotate(Vector3.X, 50f)
+            val inst = ModelInstance(Mesh3D.boxTex(0.28f, 0.4f, 0.014f, Tex3D.cardTexture(bcBanker[i].rank, bcBanker[i].suit, false)))
+            inst.transform.setToTranslation(-8.4f + i * 0.32f, 1.15f, -8.1f)
             bcCards.add(inst)
         }
         uiDirty = true
@@ -1884,7 +1966,7 @@ class World : ApplicationAdapter() {
     private fun spawnShowCard(offsetX: Float) {
         val from = Vector3(1.3f, 1.08f, 3.8f)
         val to = Vector3(offsetX, 1.0f, 5.3f)
-        val inst = ModelInstance(Mesh3D.boxTex(0.56f, 0.014f, 0.8f, Tex3D.cardTexture(2, 0, false)))
+        val inst = ModelInstance(Mesh3D.boxTex(0.28f, 0.4f, 0.014f, Tex3D.cardTexture(2, 0, false)))
         inst.transform.setToTranslation(from)
         cards.add(inst)
         showCards.add(CardAnim(inst, from, to, 0f, 0.5f))
@@ -2014,7 +2096,7 @@ class World : ApplicationAdapter() {
             slotsAutoTimer -= dt
             if (slotsAutoTimer <= 0) slotsSpin()
         } else {
-            drumAngles[1] += 30f * dt
+            drumAngles[1] += 22f * dt
         }
         for (m in 0..2) {
             val z0 = -3f + m * 3f
@@ -2023,14 +2105,14 @@ class World : ApplicationAdapter() {
                 val ang = if (m == slotsMachine) drumAngles[r] else idleAngles[idx]
                 drums[idx].transform.idt()
                 drums[idx].transform.translate(6.35f, 1.3f, z0 + (r - 1) * 0.42f)
-                drums[idx].transform.rotate(Vector3.Z, 90f)
+                drums[idx].transform.rotate(Vector3.X, 90f)
                 drums[idx].transform.rotate(Vector3.Y, ang)
             }
         }
         if (!slotsSpinning) {
             for (idx in 0..8) {
                 if (idx / 3 == slotsMachine) continue
-                idleAngles[idx] += 26f * dt
+                idleAngles[idx] += 18f * dt
             }
         }
     }

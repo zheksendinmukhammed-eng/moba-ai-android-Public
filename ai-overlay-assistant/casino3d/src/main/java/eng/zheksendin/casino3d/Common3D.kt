@@ -412,10 +412,10 @@ object Mesh3D {
             val node = mb.node()
             node.id = "s" + i
             val a = MathUtils.degreesToRadians * (i * seg + seg / 2f)
-            node.translation.set(MathUtils.cos(a) * 0.62f, 0f, MathUtils.sin(a) * 0.62f)
+            node.translation.set(MathUtils.cos(a) * 0.8f, 0.02f, MathUtils.sin(a) * 0.8f)
             node.rotation.setFromAxisRad(Vector3.Y, -a)
             val part = mb.part("p" + i, GL20.GL_TRIANGLES, ATTRS, Material(ColorAttribute.createDiffuse(color)))
-            BoxShapeBuilder.build(part, 0.56f, 0.09f, 0.26f)
+            BoxShapeBuilder.build(part, 0.15f, 0.07f, 0.42f)
         }
         val rimNode = mb.node()
         rimNode.id = "rim"

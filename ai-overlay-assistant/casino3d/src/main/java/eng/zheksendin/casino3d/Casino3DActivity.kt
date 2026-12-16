@@ -271,7 +271,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         }
 
         fun refreshInfo() {
-            info.text = "ТАП ПО СТОЛУ = КРУТИТЬ (50). СТАВКА: " + typeLabel()
+            info.text = "ТАП ПО СТОЛУ = КРУТИТЬ (25). СТАВКА: " + typeLabel()
         }
         refreshInfo()
 
@@ -311,10 +311,8 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
         }
 
         panel.addView(info)
-        panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧЁТ", "even"), typeBtn("НЕЧ", "odd")))
-        panel.addView(Overlay.row(this, typeBtn("1-18", "low"), typeBtn("19-36", "high"), typeBtn("1-12", "d1"), typeBtn("13-24", "d2")))
-        panel.addView(Overlay.row(this, typeBtn("25-36", "d3"), typeBtn("ЧИСЛО", "num"), numBtn!!, aiBtn!!))
-        panel.addView(Overlay.row(this, exitBtn()))
+        panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧИСЛО", "num"), numBtn!!))
+        panel.addView(Overlay.row(this, aiBtn!!, exitBtn()))
 
         root.addView(panel)
         panel.visibility = android.view.View.GONE
@@ -322,7 +320,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     }
 
     private fun buildBlackjackPanel(root: LinearLayout) {
-        var bet = 50L
+        var bet = 25L
         var aiOn = false
 
         val panel = LinearLayout(this)
@@ -431,7 +429,7 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     }
 
     private fun buildBaccaratPanel(root: LinearLayout) {
-        var bet = 50L
+        var bet = 25L
         var type = "banker"
         var aiOn = false
         val panel = LinearLayout(this)
