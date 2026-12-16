@@ -1089,9 +1089,10 @@ class World : ApplicationAdapter() {
             p.textAlign = android.graphics.Paint.Align.CENTER
             c.drawText(status, W / 2f, H - 60f, p)
         }
-        vpTex = Tex3D.mkTex(bmp)
-        vpTex.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear)
-        vpScreen.materials.first().set(TextureAttribute.createDiffuse(vpTex))
+        val t = Tex3D.mkTex(bmp)
+        t.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear)
+        vpTex = t
+        vpScreen.materials.first().set(TextureAttribute.createDiffuse(t))
     }
 
     private fun updateCrashTexture(text: String, color: Int) {
