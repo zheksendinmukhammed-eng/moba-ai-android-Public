@@ -247,72 +247,31 @@ class Casino3DActivity : com.badlogic.gdx.backends.android.AndroidApplication() 
     }
 
     private fun buildRoulettePanel(root: LinearLayout) {
-        var selType = "red"
-        var selNum = 17
-        var aiOn = false
+        val chips = longArrayOf(25L, 50L, 100L, 250L, 500L)
+        var ci = 0
 
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.isClickable = true
-        val info = Overlay.label(this, "", 12f, 0xFF9AA3B5.toInt())
+        val info = Overlay.label(this, "ТАП ПО СТОЛУ = ПОСТАВИТЬ ФИШКУ. КРУТИТЬ — КНОПКА", 12f, 0xFF9AA3B5.toInt())
 
-        fun typeLabel(): String = when {
-            aiOn -> "ИИ САМ"
-            selType == "num" -> "ЧИСЛО $selNum (×36)"
-            selType == "red" -> "КРАСНОЕ (×2)"
-            selType == "black" -> "ЧЁРНОЕ (×2)"
-            selType == "even" -> "ЧЁТНЫЕ (×2)"
-            selType == "odd" -> "НЕЧЁТНЫЕ (×2)"
-            selType == "low" -> "1-18 (×2)"
-            selType == "high" -> "19-36 (×2)"
-            selType == "d1" -> "1-12 (×3)"
-            selType == "d2" -> "13-24 (×3)"
-            else -> "25-36 (×3)"
+        var chipBtn: Button? = null
+        fun cycleChip() {
+            ci = (ci + 1) % chips.size
+            world.rouletteChip = chips[ci]
+            chipBtn?.text = "ФИШКА: " + chips[ci]
         }
+        chipBtn = Overlay.button(this, "ФИШКА: 25") { cycleChip() }
+        world.rouletteChip = 25L
 
-        fun refreshInfo() {
-            info.text = "ТАП ПО СТОЛУ = КРУТИТЬ (25). СТАВКА: " + typeLabel()
-        }
-        refreshInfo()
-
-        val typeButtons = ArrayList<Pair<Button, String>>()
-        fun typeBtn(t: String, type: String): Button {
-            val b = Overlay.button(this, t) {
-                selType = type
-                for (pair in typeButtons) {
-                    pair.first.setBackgroundColor(if (pair.second == type) 0xFF3D3212.toInt() else 0xE6222A3A.toInt())
-                }
-                refreshInfo()
-            }
-            typeButtons.add(Pair(b, type))
-            return b
-        }
-
-        var numBtn: Button? = null
-        fun cycleNum() {
-            selNum = (selNum + 1) % 37
-            numBtn?.text = "№: $selNum"
-            refreshInfo()
-        }
-        numBtn = Overlay.button(this, "№: 17") { cycleNum() }
-
-        var aiBtn: Button? = null
-        fun toggleAi() {
-            aiOn = !aiOn
-            aiBtn?.text = if (aiOn) "ИИ: СТАВИТ САМ" else "ИИ: ВЫКЛ"
-            refreshInfo()
-        }
-        aiBtn = Overlay.button(this, "ИИ: ВЫКЛ") { toggleAi() }
-
-        world.rouletteSpin = { bet ->
-            if (aiOn) world.spinRoulette(bet, -1, "", true)
-            else if (selType == "num") world.spinRoulette(bet, selNum, "", false)
-            else world.spinRoulette(bet, -1, selType, false)
+        val spinBtn = Overlay.button(this, "КРУТИТЬ") {
+            if (!world.spinRouletteBets()) info.text = "СНАЧАЛА ПОСТАВЬ ФИШКИ НА СТОЛ!"
+            refreshBalance()
         }
 
         panel.addView(info)
-        panel.addView(Overlay.row(this, typeBtn("КРАС", "red"), typeBtn("ЧЁРН", "black"), typeBtn("ЧИСЛО", "num"), numBtn!!))
-        panel.addView(Overlay.row(this, aiBtn!!, exitBtn()))
+        panel.addView(Overlay.row(this, chipBtn, spinBtn))
+        panel.addView(Overlay.row(this, exitBtn()))
 
         root.addView(panel)
         panel.visibility = android.view.View.GONE

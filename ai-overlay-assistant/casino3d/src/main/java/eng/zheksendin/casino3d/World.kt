@@ -247,7 +247,7 @@ class World : ApplicationAdapter() {
         Gdx.input.inputProcessor = object : com.badlogic.gdx.InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (state == 2) {
-                    tapAction()
+                    tapAction(screenX, screenY)
                     return true
                 }
                 if (state != 0) return false
@@ -291,13 +291,13 @@ class World : ApplicationAdapter() {
     private fun bakeViews() {
         for (st in stations) {
             when (st.play) {
-                "roulette" -> st.setView(0f, 2.6f, -1.2f, 0f, 0.9f, -5.2f)
-                "blackjack" -> st.setView(0f, 2.3f, 7.2f, 0f, 0.8f, 4.4f)
-                "poker" -> st.setView(-6.5f, 2.3f, 3.2f, -6.5f, 0.8f, 0.0f)
-                "crash" -> st.setView(0f, 1.75f, -7.6f, 0f, 2.0f, -11.9f)
-                "baccarat" -> st.setView(-7.5f, 2.3f, -4.5f, -7.5f, 0.8f, -7.9f)
-                "slots" -> st.setView(4.4f, 1.75f, st.pos.z, 6.45f, 1.0f, st.pos.z)
-                "videopoker" -> st.setView(4.4f, 1.75f, 6f, 6.5f, 1.05f, 6f)
+                "roulette" -> st.setView(0f, 1.8f, 0.9f, 0f, 0.85f, -3.4f)
+                "blackjack" -> st.setView(0f, 1.7f, 6.3f, 0f, 0.95f, 4.4f)
+                "poker" -> st.setView(-6.5f, 1.7f, 2.1f, -6.5f, 0.95f, 0.4f)
+                "crash" -> st.setView(0f, 1.6f, -8.6f, 0f, 1.7f, -11.9f)
+                "baccarat" -> st.setView(-7.5f, 1.7f, -5.9f, -7.5f, 0.95f, -7.7f)
+                "slots" -> st.setView(4.6f, 1.5f, st.pos.z, 6.45f, 1.2f, st.pos.z)
+                "videopoker" -> st.setView(4.6f, 1.5f, 6f, 6.55f, 1.4f, 6f)
             }
         }
     }
@@ -788,92 +788,76 @@ class World : ApplicationAdapter() {
         val rleg = ModelInstance(Mesh3D.box(3.0f, 0.85f, 1.5f, Color(0.2f, 0.15f, 0.08f, 1f)))
         rleg.transform.setToTranslation(0f, 0.425f, -2.8f)
         addStatic(rleg)
-        val rtop = ModelInstance(Mesh3D.boxTex(3.5f, 0.12f, 2.0f, rouletteTableTexture()))
-        rtop.transform.setToTranslation(0f, 0.91f, -2.8f)
+        val rtop = ModelInstance(Mesh3D.boxTex(2.0f, 0.12f, 3.5f, rouletteTableTexture()))
+        rtop.transform.setToTranslation(0f, 0.91f, -2f)
         addStatic(rtop)
-        val rail = ModelInstance(Mesh3D.box(3.6f, 0.08f, 0.08f, Color(0.75f, 0.58f, 0.16f, 1f)))
-        rail.transform.setToTranslation(0f, 0.99f, -1.82f)
+        val rail = ModelInstance(Mesh3D.box(2.1f, 0.08f, 0.08f, Color(0.75f, 0.58f, 0.16f, 1f)))
+        rail.transform.setToTranslation(0f, 0.99f, -0.22f)
         addStatic(rail)
-        collider(0f, -2.8f, 1.0f)
+        collider(0f, -2f, 1.0f)
         makeNpc(2.2f, -6.6f, -54f, Color(0.5f, 0.1f, 0.12f, 1f))
     }
 
     private val rouletteReds = hashSetOf(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36)
 
     private fun rouletteTableTexture(): com.badlogic.gdx.graphics.Texture {
-        val W = 1024
-        val H = 512
+        val W = 512
+        val H = 1024
         val bmp = Tex3D.drawBitmap(W, H) { c ->
             c.drawColor(0xFF0A5A2E.toInt())
             val gold = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             gold.style = android.graphics.Paint.Style.STROKE
-            gold.strokeWidth = 5f
+            gold.strokeWidth = 4f
             gold.color = 0xFFE8C15A.toInt()
-            c.drawRect(8f, 8f, (W - 8).toFloat(), (H - 8).toFloat(), gold)
+            c.drawRect(6f, 6f, (W - 6).toFloat(), (H - 6).toFloat(), gold)
             val numP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             numP.color = 0xFFFFFFFF.toInt()
-            numP.textSize = 44f
+            numP.textSize = 52f
             numP.textAlign = android.graphics.Paint.Align.CENTER
             numP.isFakeBoldText = true
             val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            val zeroL = 70f
-            for (row in 0 until 3) {
-                for (col in 0 until 12) {
-                    val num = col * 3 + (3 - row)
-                    val x0 = 24f + zeroL + 6f + col * 64f
-                    val y0 = 40f + row * 120f
+            for (r in 0 until 12) {
+                for (col in 0 until 3) {
+                    val num = (11 - r) * 3 + (3 - col)
+                    val x0 = 96f + col * 128f
+                    val y0 = 40f + r * 78f
                     fill.color = if (rouletteReds.contains(num)) 0xFFC41430.toInt() else 0xFF15161C.toInt()
-                    c.drawRect(x0, y0, x0 + 60f, y0 + 114f, fill)
+                    c.drawRect(x0, y0, x0 + 124f, y0 + 74f, fill)
                     gold.strokeWidth = 3f
-                    c.drawRect(x0, y0, x0 + 60f, y0 + 114f, gold)
-                    c.drawText(num.toString(), x0 + 30f, y0 + 74f, numP)
+                    c.drawRect(x0, y0, x0 + 124f, y0 + 74f, gold)
+                    numP.textSize = 52f
+                    c.drawText(num.toString(), x0 + 62f, y0 + 52f, numP)
                 }
             }
             fill.color = 0xFF0E7A3C.toInt()
-            c.drawRect(24f, 40f, 24f + zeroL, 40f + 354f, fill)
+            c.drawRect(16f, 40f, 86f, 976f, fill)
             gold.strokeWidth = 3f
-            c.drawRect(24f, 40f, 24f + zeroL, 40f + 354f, gold)
-            c.drawText("0", 24f + zeroL / 2f, 40f + 200f, numP)
-            val labP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            labP.color = 0xFFFFFFFF.toInt()
-            labP.textSize = 34f
-            labP.textAlign = android.graphics.Paint.Align.CENTER
-            val dozens = listOf("1-12", "13-24", "25-36")
-            for (d in 0 until 3) {
-                val x0 = 24f + zeroL + 6f + d * 256f
-                fill.color = 0xFF123322.toInt()
-                c.drawRect(x0, 408f, x0 + 252f, 466f, fill)
-                gold.strokeWidth = 3f
-                c.drawRect(x0, 408f, x0 + 252f, 466f, gold)
-                labP.color = 0xFFE8C15A.toInt()
-                c.drawText(dozens[d], x0 + 126f, 448f, labP)
-            }
+            c.drawRect(16f, 40f, 86f, 976f, gold)
+            c.save()
+            c.rotate(-90f, 51f, 508f)
+            c.drawText("0", 51f, 528f, numP)
+            c.restore()
             val dP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             dP.textSize = 40f
             dP.textAlign = android.graphics.Paint.Align.CENTER
             dP.isFakeBoldText = true
-            fill.color = 0xFFC41430.toInt()
-            c.drawRect(24f, 40f + 354f + 14f, 24f + zeroL, 466f, fill)
-            gold.strokeWidth = 3f
-            c.drawRect(24f, 40f + 354f + 14f, 24f + zeroL, 466f, gold)
-            dP.color = 0xFFFFFFFF.toInt()
-            c.drawText("2:1", 24f + zeroL / 2f, 448f, dP)
             val dia = android.graphics.Path()
-            fun diamond(cx: Float, cy: Float, r: Float, color: Int) {
+            fun diamond(cx: Float, cy: Float, rad: Float, color: Int) {
                 dia.reset()
-                dia.moveTo(cx, cy - r)
-                dia.lineTo(cx + r, cy)
-                dia.lineTo(cx, cy + r)
-                dia.lineTo(cx - r, cy)
+                dia.moveTo(cx, cy - rad)
+                dia.lineTo(cx + rad, cy)
+                dia.lineTo(cx, cy + rad)
+                dia.lineTo(cx - rad, cy)
                 dia.close()
                 fill.color = color
                 c.drawPath(dia, fill)
+                gold.strokeWidth = 3f
+                c.drawPath(dia, gold)
             }
-            diamond(880f, 437f, 24f, 0xFFC41430.toInt())
-            diamond(950f, 437f, 24f, 0xFF15161C.toInt())
-            labP.color = 0xFFE8C15A.toInt()
-            labP.textSize = 30f
-            c.drawText("КРАСНОЕ", 760f, 448f, labP)
+            fill.color = 0xFF073D1F.toInt()
+            c.drawRect(96f, 968f, 480f, 1016f, fill)
+            diamond(150f, 992f, 22f, 0xFFC41430.toInt())
+            diamond(350f, 992f, 22f, 0xFF15161C.toInt())
         }
         return Tex3D.mkTex(bmp)
     }
@@ -971,8 +955,10 @@ class World : ApplicationAdapter() {
         val bmp = Tex3D.drawBitmap(w2, rowH) { c ->
             c.drawColor(0xFFF5F0E6.toInt())
             for (i in symbols.indices) {
-                val src = symTex[i]
-                c.drawBitmap(src, (i * 128).toFloat(), 0f, null)
+                val m = android.graphics.Matrix()
+                m.postRotate(-90f)
+                val rot = android.graphics.Bitmap.createBitmap(symTex[i], 0, 0, symTex[i].width, symTex[i].height, m, true)
+                c.drawBitmap(rot, (i * 128).toFloat(), 0f, null)
             }
         }
         val tex = com.badlogic.gdx.graphics.Texture(Tex3D.bitmapToPixmap(bmp))
@@ -1103,16 +1089,13 @@ class World : ApplicationAdapter() {
 
     // ===== public API =====
 
-    fun tapAction() {
+    fun tapAction(screenX: Int, screenY: Int) {
         val play = playStation?.play ?: return
         when (play) {
             "roulette" -> {
                 val ctx = Gdx.app as android.content.Context
                 if (Bank3D.balance(ctx) <= 0) Bank3D.add(ctx, 1000)
-                if (spinT < 0f) {
-                    val sp = rouletteSpin
-                    if (sp != null) sp(25) else spinRoulette(25, -1, "", true)
-                }
+                if (spinT < 0f) placeRouletteChip(screenX, screenY)
             }
             "blackjack" -> when (bjPhase) {
                 0 -> bjDeal()
@@ -1187,6 +1170,14 @@ class World : ApplicationAdapter() {
             walkPos.z - MathUtils.cos(MathUtils.degreesToRadians * yaw))
         transT = 0f
         state = 3
+        if (rouletteBets.isNotEmpty()) {
+            val ctx = Gdx.app as android.content.Context
+            var ref = 0L
+            for ((_, amt) in rouletteBets) ref += amt
+            if (ref > 0) Bank3D.add(ctx, ref)
+            rouletteBets.clear()
+        }
+        rouletteChips.clear()
         bjCards.clear()
         pkCards.clear()
         bcCards.clear()
@@ -1197,6 +1188,55 @@ class World : ApplicationAdapter() {
 
     // roulette api
     var rouletteSpin: ((Long) -> Boolean)? = null
+
+    private val rouletteChips = ArrayList<ModelInstance>()
+    var rouletteChip = 25L
+
+    private fun placeRouletteChip(screenX: Int, screenY: Int) {
+        val ray = cam.getPickRay(screenX.toFloat(), screenY.toFloat())
+        if (ray.direction.y >= -0.0001f) return
+        val t = (0.97f - ray.origin.y) / ray.direction.y
+        if (t <= 0f) return
+        val hx = ray.origin.x + ray.direction.x * t
+        val hz = ray.origin.z + ray.direction.z * t
+        if (hz < -3.75f || hz > -0.25f || hx < -1f || hx > 1f) return
+        val px = (hx + 1f) / 2f * 512f
+        val py = (hz + 3.75f) / 3.5f * 1024f
+        val key: String
+        val col: Color
+        when {
+            px in 16f..86f && py in 40f..976f -> { key = "n0"; col = Color(0.16f, 0.55f, 0.3f, 1f) }
+            px in 100f..200f && py >= 968f -> { key = "red"; col = Color(0.8f, 0.15f, 0.2f, 1f) }
+            px in 300f..400f && py >= 968f -> { key = "black"; col = Color(0.15f, 0.15f, 0.2f, 1f) }
+            px in 96f..480f && py in 40f..976f -> {
+                val c = ((px - 96f) / 128f).toInt().coerceIn(0, 2)
+                val r = ((py - 40f) / 78f).toInt().coerceIn(0, 11)
+                key = "n" + ((11 - r) * 3 + (3 - c))
+                col = Color(0.9f, 0.9f, 0.95f, 1f)
+            }
+            else -> return
+        }
+        val ctx = Gdx.app as android.content.Context
+        val amt = rouletteChip.coerceAtMost(Bank3D.balance(ctx))
+        if (amt <= 0) return
+        Bank3D.add(ctx, -amt)
+        rouletteBets[key] = (rouletteBets[key] ?: 0L) + amt
+        val chip = ModelInstance(Mesh3D.cylinder(0.07f, 0.03f, col, 16))
+        chip.transform.setToTranslation(hx, 0.99f, hz)
+        rouletteChips.add(chip)
+        onMsg?.invoke("СТАВКА $amt → $key (ВСЕГО " + rouletteBets.values.sum() + ")", 0xFFFFD54F.toInt())
+        uiDirty = true
+    }
+
+    fun spinRouletteBets(): Boolean {
+        if (rouletteBets.isEmpty() || spinT >= 0f) return false
+        pocketIndex = Random.nextInt(37)
+        resultNum = Roulette.ORDER[pocketIndex]
+        rouletteA0 = wheelAngle
+        rouletteTarget = wheelAngle + 720f + Random.nextFloat() * 180f
+        spinT = 0f
+        return true
+    }
 
     fun spinRoulette(total: Long, numSel: Int, selType: String, aiOn: Boolean): Boolean {
         val ctx = Gdx.app as android.content.Context
@@ -1887,6 +1927,7 @@ class World : ApplicationAdapter() {
         for (c in bjCards) batch.render(c, env)
         for (c in pkCards) batch.render(c, env)
         for (c in bcCards) batch.render(c, env)
+        for (c in rouletteChips) batch.render(c, env)
         for (sc in showCards) batch.render(sc.inst, env)
         for (p in particles) batch.render(p.inst, env)
         batch.render(wheel, env)
@@ -2011,6 +2052,7 @@ class World : ApplicationAdapter() {
                 var win = 0L
                 for ((type, amt) in rouletteBets) win += Roulette.payout(resultNum, type, amt)
                 rouletteBets.clear()
+                rouletteChips.clear()
                 if (win > 0) {
                     Bank3D.add(ctx, win)
                     celebrate(0f, 1.3f, -5f)
